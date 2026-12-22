@@ -1,0 +1,282 @@
+import { CONFIG } from './config.js';
+import { FLOORS, VILLAS } from './data.js';
+import * as store from './store.js';
+import { createScene, W, H } from './scene.js';
+import { t, L, lang, setLang, FEATURES, PLACES, GALLERY, FACADE } from './i18n.js';
+
+const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+const im = n => `assets/img/${n}.jpg`;
+const I = {
+  heart: '<svg class="i heart" viewBox="0 0 24 24"><path d="M12 20S4 15 4 9a4.2 4.2 0 0 1 8-1.9A4.2 4.2 0 0 1 20 9c0 6-8 11-8 11z"/></svg>',
+  cmp: '<svg class="i" viewBox="0 0 24 24"><path d="M12 4v16M4 8h5v11H4zM15 5h5v14h-5z"/></svg>',
+  moon: '<svg class="i" viewBox="0 0 24 24"><path d="M19 14.5A8 8 0 0 1 9.500 5 8 8 0 1 0 19 14.500z"/></svg>',
+  sun: '<svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="13" r="4"/><path d="M12 5V3M4.500 7.500 6 9M19.500 7.500 18 9M2 13h2M20 13h2M5 20h14"/></svg>',
+  plus: '<svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>', minus: '<svg class="i" viewBox="0 0 24 24"><path d="M5 12h14"/></svg>',
+  x: '<svg class="i" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg>', up: '<svg class="i" viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></svg>',
+};
+const saved = (k, d) => { try { return new Set(JSON.parse(localStorage.getItem(k)) || d); } catch { return new Set(d); } };
+const fav = saved('muather-fav', []), cmp = saved('muather-cmp', []);
+const keep = (k, s) => { try { localStorage.setItem(k, JSON.stringify([...s])); } catch {} };
+const F = { type: 'all', status: 'all' };
+let hot = null, current = null, floor = 1, busy = false, admTab = 'v';
+const touch = matchMedia('(max-width:760px), (hover:none)');
+
+const U = id => store.units.get(id), ST = id => store.statusOf(id);
+const money = p => p ? `<span class="num">${p.toLocaleString('en-US')}</span> ${t('sar')}` : t('noprice');
+const moneyT = p => p ? `${p.toLocaleString('en-US')} ${t('sar')}` : t('noprice');
+const stat = id => `<span class="st" style="--c:var(--${ST(id)})">${t(ST(id))}</span>`;
+const match = v => (F.type === 'all' || v.t === F.type) && (F.status === 'all' || ST(v.id) === F.status);
+const net = (type, out) => FLOORS[type].flatMap(f => f.rooms).filter(r => out === undefined || r.out === out).reduce((a, r) => a + r.m, 0);
+const when = d => new Date(d).toLocaleString(lang === 'ar' ? 'ar-SA-u-ca-gregory-nu-latn' : 'en-GB', { weekday: 'long', hour: 'numeric', minute: '2-digit', day: 'numeric', month: 'long' });
+const wa = id => `https://wa.me/${CONFIG.whatsapp}?text=${encodeURIComponent(id ? (lang === 'ar' ? `السلام عليكم، مهتم بفيلا رقم ${id} (${t(U(id).t)}) في فلل المعذر.` : `Hello, I am interested in villa ${id} (${t(U(id).t)}) at Al Muather Villas.`) : (lang === 'ar' ? 'السلام عليكم، أرغب بمعلومات عن فلل المعذر.' : 'Hello, I would like details about Al Muather Villas.'))}`;
+let toastT; const toast = m => { const e = $('#toast'); e.textContent = m; e.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => e.classList.remove('on'), 3200); };
+
+/* ---------- aerial ---------- */
+const stage = $('#stage'), spots = $('#spots');
+const scene = createScene($('#gl'), $('#still'), (v, vw, vh) => {
+  const tx = vw / 2 - v.x * v.s, ty = vh / 2 - v.y * v.s;
+  spots.firstElementChild?.setAttribute('transform', `translate(${tx} ${ty}) scale(${v.s})`);
+  spots.style.setProperty('--k', 1 / v.s);
+  const m = Math.max(.62, Math.min(1.25, v.s * 1.15)) / v.s;
+  if (Math.abs(m - (spots._m || 0)) > .002) { spots._m = m; $$('#spots .mk').forEach(g => g.setAttribute('transform', `translate(${g.dataset.c}) scale(${m})`)); }
+  if (!$('#still').hidden) Object.assign($('#still').style, { width: W * v.s + 'px', height: H * v.s + 'px', transform: `translate(${tx}px,${ty}px)`, inset: '0 auto auto 0', maxWidth: 'none' });
+  if (hot && !touch.matches) {
+    const c = $('#card'), u = U(hot), ys = u.p.map(p => p[1]), ch = c.offsetHeight, x = u.c[0] * v.s + tx, top = Math.min(...ys) * v.s + ty, bot = Math.max(...ys) * v.s + ty;
+    const y = top - ch - 14 > 90 ? top - ch - 14 : bot + 14;
+    c.style.transform = `translate(${Math.min(vw - 288, Math.max(16, x - 136))}px,${Math.min(vh - ch - 16, y)}px)`;
+  }
+});
+const path = p => 'M' + p.map(a => a.join(' ')).join('L') + 'Z';
+spots.innerHTML = `<g><path class="veil" fill-rule="evenodd"/>${VILLAS.map(v => `<g class="v" data-id="${v.id}"><path d="${path(v.p)}"/></g>`).join('')}${VILLAS.map(v => `<g class="v m" data-id="${v.id}"><g class="mk" data-c="${v.c.join(' ')}"><circle r="12"/><text y="4">${v.id}</text></g></g>`).join('')}</g>`;
+
+function paint() {
+  for (const g of $$('#spots .v')) {
+    const id = +g.dataset.id;
+    g.style.setProperty('--c', `var(--${ST(id)})`);
+    g.classList.toggle('off', !match(U(id))); g.classList.toggle('on', id === hot);
+  }
+  spots.classList.toggle('hot', !!hot);
+  if (hot) $('.veil').setAttribute('d', `M-900 -900H4000V3000H-900Z${path(U(hot).p)}`);
+}
+function light(id) {
+  if (id === hot) return; hot = id; paint(); const c = $('#card'); c.hidden = !id; c.className = 'card glass'; if (!id) return;
+  c.innerHTML = `<h3><span>${t('villa')} <span class="num">${id}</span></span>${stat(id)}</h3><div>${t(U(id).t)}</div><div class="p">${money(U(id).price)}</div>
+   <div class="go"><button class="btn" data-open="${id}">${t('open')}</button><button class="btn g" data-a="unlight">${t('close')}</button></div>`;
+}
+const ptr = new Map(); let moved = 0, pinch = 0;
+stage.addEventListener('pointerdown', e => { if (e.target.closest('#ui > *, .card')) return; ptr.set(e.pointerId, [e.clientX, e.clientY]); if (ptr.size === 1) moved = 0; pinch = 0; });
+addEventListener('pointermove', e => {
+  const p = ptr.get(e.pointerId), r = stage.getBoundingClientRect();
+  if (e.pointerType === 'mouse') scene.pointer(e.clientX / r.width * 2 - 1, e.clientY / r.height * 2 - 1);
+  if (!p) { if (e.pointerType === 'mouse' && !busy) light(+e.target.closest?.('.spots .v')?.dataset.id || null); return; }
+  if (ptr.size === 1) { const dx = e.clientX - p[0], dy = e.clientY - p[1]; moved += Math.hypot(dx, dy); if (moved > 5) { scene.pan(dx, dy); if (e.pointerType === 'mouse') light(null); } }
+  ptr.set(e.pointerId, [e.clientX, e.clientY]);
+  if (ptr.size === 2) { const [a, b] = [...ptr.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pinch) zoom(d / pinch, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2 - r.top); pinch = d; moved = 99; }
+});
+for (const n of ['pointerup', 'pointercancel']) addEventListener(n, e => { ptr.delete(e.pointerId); pinch = 0; });
+const zoom = (f, x = innerWidth / 2, y = stage.clientHeight / 2) => { scene.zoomAt(f, x, y); stage.classList.toggle('zoomed', scene.cam.z > 1.05); };
+stage.addEventListener('wheel', e => { if (e.ctrlKey || e.metaKey) { e.preventDefault(); zoom(Math.exp(-e.deltaY * .01), e.clientX, e.clientY); } }, { passive: false });
+stage.addEventListener('touchmove', e => { if (e.touches.length > 1 && e.cancelable) e.preventDefault(); }, { passive: false });
+spots.addEventListener('click', e => {
+  if (moved > 8 || busy) return; const id = +e.target.closest('.v')?.dataset.id;
+  if (!id) return light(null);
+  if (touch.matches) light(id); else go(id);
+});
+new IntersectionObserver(([e]) => document.body.classList.toggle('atstage', e.isIntersecting), { rootMargin: '-50% 0px 0px 0px' }).observe(stage);
+new IntersectionObserver(([e]) => { if (!current) e.isIntersecting ? scene.start() : scene.stop(); }).observe(stage);
+
+/* ---------- home ---------- */
+const seg = (k, opts, dots) => `<div class="seg" role="group" aria-label="${t(k)}">${opts.map(o => `<button data-f="${k}" data-v="${o}" aria-pressed="${F[k] === o}">${dots && o !== 'all' ? `<span class="dot" style="--c:var(--${o})"></span>` : ''}${o === 'One' ? t('One').split(',')[0] : t(o)}</button>`).join('')}</div>`;
+const filters = () => seg('type', ['all', 'One', 'Two']) + '<span class="sep"></span>' + seg('status', ['all', 'available', 'reserved', 'sold'], true);
+const tgl = (id, big) => `<button class="${big ? 'ib' : 'tg'}" data-fav="${id}" aria-pressed="${fav.has(id)}" aria-label="${t(fav.has(id) ? 'rmFav' : 'addFav')}">${I.heart}</button><button class="${big ? 'ib' : 'tg'}" data-cmp="${id}" aria-pressed="${cmp.has(id)}" aria-label="${t(cmp.has(id) ? 'rmCmp' : 'addCmp')}">${I.cmp}</button>`;
+function renderUI() {
+  const n = VILLAS.filter(match).length;
+  $('#ui').innerHTML = `<header class="top"><img src="assets/img/may_logo_108_white.png" alt="${t('sub')} 108">
+    <a href="#villas">${t('nav_villas')}</a><a href="#features">${t('nav_features')}</a><a href="#location">${t('nav_loc')}</a><a href="#contact">${t('nav_contact')}</a>
+    <button class="ib" data-a="favs" aria-label="${t('fav')}">${I.heart}<span class="num">${fav.size}</span></button>
+    <button class="ib lg" data-a="lang"><b>${t('lang')}</b></button></header>
+   <div class="hero"><h1>${t('pick')}</h1><p>${t(touch.matches ? 'pickTouch' : 'pickHint')}</p>${CONFIG.preview ? `<p class="prev">${t('prevBar')}</p>` : ''}</div>
+   <div class="filter glass">${filters()}<span class="sep"></span><span class="count"><span class="num">${n}</span> ${t('villasN')}</span></div>
+   <div class="tools glass"><button data-a="night" aria-label="${t(scene.night ? 'day' : 'night')}" title="${t(scene.night ? 'day' : 'night')}">${scene.night ? I.sun : I.moon}</button><button data-a="zin" aria-label="${t('zin')}">${I.plus}</button><button data-a="zout" aria-label="${t('zout')}">${I.minus}</button></div>`;
+}
+const row = v => `<div class="row"><a href="#/villa/${v.id}" data-open="${v.id}"><span class="n">${v.id}</span><span class="d">${t(v.t)}<small>${money(U(v.id).price)}</small>${stat(v.id)}</span></a>${tgl(v.id)}</div>`;
+function renderList() {
+  const e = $('#vl'); if (!e) return; const m = VILLAS.filter(match);
+  e.innerHTML = `<div class="lhead"><h2>${t('allV')}</h2><div class="filter2">${filters().replaceAll('<span class="sep"></span>', '')}</div></div>
+   ${m.length ? `<div class="list lite">${m.map(row).join('')}</div>` : `<p>${t('none')} <button class="btn g" data-a="reset">${t('reset')}</button></p>`}${store.demo ? `<p class="note">${t('demoBar')}</p>` : ''}`;
+}
+function renderMain() {
+  $('#main').innerHTML = `<section class="s about"><h2 class="rv">${t('about')}</h2><p class="rv">${t('aboutT')}</p>
+    <div class="stats rv">${[[48, 's_villas'], [2, 's_types'], [5, 's_beds'], [4, 's_levels']].map(([n, k]) => `<div><b>${n}</b>${t(k)}</div>`).join('')}</div></section>
+   <section class="s" id="villas" style="padding-top:0"><div id="vl"></div></section>
+   <section class="s feat" id="features"><h2 class="rv">${t('features')}</h2><div class="rail" tabindex="0">${FEATURES.map(f => `<article><div class="im"><img src="${im(f.img)}" alt="" loading="lazy"></div><h3>${L(f)[0]}</h3><p>${L(f)[1]}</p></article>`).join('')}</div></section>
+   <section class="s loc" id="location"><figure class="rv"><img src="assets/img/map.jpg" alt="${t('locate')}: ${t('addr')}" loading="lazy"></figure>
+    <div class="rv"><h2>${t('locate')}</h2><p style="margin-top:14px">${t('locateT')}</p><div class="cats">${PLACES.map(c => `<div><h3>${L(c)}</h3>${c.items.length ? `<ul>${c.items.map(i => `<li>${i[lang === 'ar' ? 0 : 1]}</li>`).join('')}</ul>` : `<p>${t('soon')}</p>`}</div>`).join('')}</div></div></section>
+   <section class="s end" id="contact"><div><h2>${t('contact')}</h2><p>${t('contactT')}</p><div class="acts"><a class="btn" href="${wa()}" target="_blank" rel="noopener">${t('wa')}</a><a class="btn g" href="tel:+${CONFIG.whatsapp}"><span class="num" dir="ltr">${CONFIG.phone}</span></a></div></div>
+    <img src="assets/img/may_logo_108_white.png" alt="${t('sub')}"><div class="ft"><span>${t('addr')}</span><span>${t('num')}</span>${CONFIG.preview ? '' : `<button data-a="staff">${t('staff')}</button>`}</div></section>`;
+  renderList(); reveal();
+}
+const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }), { rootMargin: '0px 0px -8% 0px' });
+const reveal = () => $$('.rv:not(.in)').forEach(e => io.observe(e));
+function renderBar() {
+  $('#bar').innerHTML = (cmp.size && !current ? `<div><span>${t('cmp')} <span class="num">${cmp.size}/3</span></span><button class="btn" data-a="cmp">${t('cmp')}</button><button class="ib" data-a="cmpclear" aria-label="${t('close')}">${I.x}</button></div>` : '')
+    + (store.staff ? `<div><span>${t('staffOn')}</span><button class="btn" data-a="staff">${t('manage')}</button><button class="ib" data-a="out">${t('out')}</button></div>` : '');
+}
+
+/* ---------- villa page ---------- */
+const V = $('#villa');
+const cta = id => ST(id) === 'available' ? `<button class="btn" data-book="${id}">${t('book')}</button><a class="btn g" href="${wa(id)}" target="_blank" rel="noopener">${t('wa')}</a>` : `<a class="btn" href="${wa(id)}" target="_blank" rel="noopener">${t('ask')}</a>`;
+function facts(id) {
+  const u = U(id);
+  return `<div class="m"><span>${t(u.t)}</span>${stat(id)}${ST(id) === 'reserved' && u.hold ? `<span>${t('heldU')} ${when(u.hold)}</span>` : ''}</div><div class="pr">${money(u.price)} ${store.demo ? `<small>${t('demoP')}</small>` : ''}</div>`;
+}
+function renderVilla(id, dive) {
+  const v = U(id), o = CONFIG.official[v.t], n1 = x => `<span class="num">${x.toFixed(1)}</span> ${t('m2')}`, clip = dive && CONFIG.diveVideo[v.t];
+  V.className = 'villa' + (dive ? ' dive' : ''); V.hidden = false; V.scrollTop = 0; V.setAttribute('aria-label', `${t('villa')} ${id}`);
+  V.innerHTML = `<div class="vh"><img src="${im(FACADE[v.t])}" alt="${t(v.t)}">${clip ? `<video src="${clip}" autoplay muted playsinline></video>` : ''}
+    <div class="vtop"><button class="ib" data-a="back">${I.up}<span>${t('back')}</span></button><span id="vtg" style="display:flex;gap:6px">${tgl(id, true)}</span></div>
+    <div class="vt"><div><h1>${t('villa')} <span>${id}</span></h1><div id="vfacts">${facts(id)}</div></div><div class="acts" id="vcta">${cta(id)}</div></div></div>
+   <section class="s intro"><p>${t('d_' + v.t)}</p><dl>${o.land ? `<dt>${t('land')}</dt><dd>${n1(o.land)}</dd>` : ''}${o.built ? `<dt>${t('built')}</dt><dd>${n1(o.built)}</dd>` : ''}
+     <dt>${t('netAll')}</dt><dd>${n1(net(v.t))}</dd><dt>${t('floorIn')}</dt><dd>${n1(net(v.t, false))}</dd><dt>${t('floorOut')}</dt><dd>${n1(net(v.t, true))}</dd><dt>${t('bedrooms')}</dt><dd class="num">5</dd>${v.t === 'Two' ? `<dt>${t('elev')}</dt><dd>${t('yes')}</dd>` : ''}</dl></section>
+   <section class="s plans" id="plans"><h2>${t('plans')}</h2><div class="stack" role="tablist" aria-label="${t('plans')}">${[3, 2, 1, 0].map(i => `<button role="tab" data-floor="${i}"><b>${L(FLOORS[v.t][i])}</b><small><span class="num">${FLOORS[v.t][i].rooms.reduce((a, r) => a + r.m, 0).toFixed(0)}</span> ${t('m2')}</small></button>`).join('')}</div>
+    <div class="view">${FLOORS[v.t].map((f, i) => `<div class="pl" data-i="${i}" style="--r:${f.ratio}"><img src="${f.img}" alt="${L(f)}">${f.rooms.map((r, k) => `<button class="pin" tabindex="-1" data-r="${k}" style="left:${r.x * 100}%;top:${r.y * 100}%" aria-label="${esc(L(r))}"></button>`).join('')}</div>`).join('')}</div>
+    <div id="areas"></div></section>
+   <section class="s" style="padding-top:0"><h2>${t('gallery')}</h2><div class="gal">${GALLERY[v.t].map(g => `<figure><img src="${im(g)}" alt="" loading="lazy"></figure>`).join('')}</div><p class="note">${t('illus')}</p></section>
+   <div class="vbar"><div><b style="font-weight:500">${t('villa')} <span class="num">${id}</span></b> <span class="hid" id="vprice">${money(v.price)}</span></div><div class="acts"><button class="btn g hid" data-a="print">${t('print')}</button><button class="btn g" data-a="pdf">${t('pdf')}</button><span id="vcta2" class="acts">${cta(id)}</span></div></div>`;
+  const vid = $('#villa video'); if (vid) vid.onended = vid.onerror = () => vid.remove();
+  V.classList.add('athero'); new IntersectionObserver(([e]) => V.classList.toggle('athero', e.isIntersecting), { root: V, rootMargin: '-45% 0px 0px 0px' }).observe($('#villa .vh'));
+  setFloor(1);
+}
+function setFloor(i) {
+  floor = i; const f = FLOORS[U(current).t][i], s = o => f.rooms.filter(r => r.out === o).reduce((a, r) => a + r.m, 0);
+  $$('#villa .pl').forEach(p => { const d = +p.dataset.i - i; p.className = 'pl' + (d > 0 ? ' up' : d < 0 ? ' dn' : ''); p.inert = !!d; });
+  $('#villa .stack').style.setProperty('--i', 3 - i);
+  $$('#villa [data-floor]').forEach(b => b.setAttribute('aria-selected', +b.dataset.floor === i));
+  $('#areas').innerHTML = `<table class="areas"><caption>${L(f)}</caption><thead><tr><th></th><th>${t('space')}</th><th>${t('area')} (${t('m2')})</th></tr></thead><tbody>${f.rooms.map((r, k) => `<tr data-r="${k}"><td class="num">${k + 1}</td><td>${L(r)}</td><td class="num">${r.m.toFixed(1)}</td></tr>`).join('')}</tbody>
+   <tfoot><tr><td colspan="2">${t('floorIn')}</td><td class="num">${s(false).toFixed(1)}</td></tr>${s(true) ? `<tr><td colspan="2">${t('floorOut')}</td><td class="num">${s(true).toFixed(1)}</td></tr>` : ''}</tfoot></table><p>${t('netNote')}</p>`;
+}
+const room = r => $$(`#villa [data-r]`).forEach(e => e.classList.toggle('on', e.dataset.r === r && (e.tagName === 'TR' || +e.parentElement.dataset.i === floor)));
+V.addEventListener('pointerover', e => room(e.target.closest('[data-r]')?.dataset.r));
+V.addEventListener('click', e => { const r = e.target.closest('[data-r]'); if (r) room(r.dataset.r); });
+let sw = null; V.addEventListener('touchstart', e => { sw = e.target.closest('.view') ? e.touches[0].clientX : null; }, { passive: true });
+V.addEventListener('touchend', e => { if (sw === null) return; const d = e.changedTouches[0].clientX - sw; if (Math.abs(d) > 60) setFloor(Math.min(3, Math.max(0, floor + (d > 0 ? 1 : -1)))); });
+
+let camBack = null;
+async function go(id) { // dive from the air, then route
+  if (busy) return; busy = true; const u = U(id); new Image().src = im(FACADE[u.t]);
+  if (scrollY > 40) scrollTo({ top: 0, behavior: 'instant' });
+  light(null); camBack = { ...scene.cam }; stage.classList.add('diving'); scene.start();
+  const fly = scene.fly({ x: u.c[0], y: u.c[1] + 45, z: 6 }, 720, { peak: .2, ease: e => e ** 2.2 });
+  await Promise.race([fly, new Promise(r => setTimeout(r, 470))]);
+  current = id; history.pushState(null, '', `#/villa/${id}`); document.body.classList.add('locked'); renderVilla(id, true); renderBar();
+  await fly; scene.stop(); busy = false; V.focus({ preventScroll: true });
+}
+async function leave() {
+  const id = current; current = null; V.classList.add('out'); document.body.classList.remove('locked'); renderBar(); renderList();
+  if (scrollY < innerHeight) { scene.start(); scene.fly(camBack || { x: 1262, y: 800, z: 1 }, 750).then(() => { stage.classList.remove('diving'); }); } else { Object.assign(scene.cam, camBack || {}); stage.classList.remove('diving'); }
+  setTimeout(() => { if (!current) { V.hidden = true; V.innerHTML = ''; } }, 320);
+  document.querySelector(`#vl [data-open="${id}"]`)?.focus({ preventScroll: true });
+}
+function route() {
+  const id = +(location.hash.match(/^#\/villa\/(\d+)$/)?.[1] || 0);
+  if (U(id)) { if (id !== current) { current = id; camBack ??= { ...scene.cam }; Object.assign(scene.cam, { x: U(id).c[0], y: U(id).c[1], z: 9 }); document.body.classList.add('locked'); renderVilla(id, false); renderBar(); scene.stop(); } }
+  else if (current) leave();
+}
+addEventListener('popstate', route); addEventListener('hashchange', route);
+
+/* ---------- dialogs ---------- */
+const D = $('#dlg');
+function dialog(title, body, wide) { D.className = wide ? 'wide lite' : 'lite'; D.innerHTML = `<div class="dh"><h2 tabindex="-1" autofocus>${title}</h2><button class="ib" data-a="x" aria-label="${t('close')}">${I.x}</button></div><div class="db">${body}</div>`; if (!D.open) D.showModal(); D.scrollTop = 0; }
+D.addEventListener('click', e => { if (e.target === D) D.close(); });
+const digits = s => s.replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[^\d]/g, '').replace(/^(00)?966/, '').replace(/^5/, '05');
+function bookDlg(id) {
+  dialog(`${t('bookT')} <span class="num">${id}</span>`, `<p>${t('bookP')}</p><form novalidate><label class="fld">${t('name')}<input name="name" autocomplete="name" maxlength="80"></label><label class="fld">${t('phone')}<input name="phone" type="tel" inputmode="tel" autocomplete="tel" dir="ltr" placeholder="05xxxxxxxx"></label><label class="fld">${t('note')}<textarea name="note" rows="2" maxlength="500"></textarea></label><p class="er" role="alert"></p><button class="btn" style="width:100%">${t('send')}</button></form>`);
+  D.querySelector('form').onsubmit = async e => {
+    e.preventDefault(); const f = e.target, er = D.querySelector('.er'), name = f.name.value.trim(), phone = digits(f.phone.value), b = f.querySelector('.btn');
+    if (name.length < 2) { er.textContent = t('eName'); return f.name.focus(); }
+    if (!/^05\d{8}$/.test(phone)) { er.textContent = t('ePhone'); return f.phone.focus(); }
+    b.disabled = true; er.textContent = '';
+    try { const r = await store.book({ villa: id, name, phone, note: f.note.value.trim() }); dialog(t('okT'), `<p>${t('villa')} <span class="num">${id}</span>، ${t(U(id).t)}</p><p>${t('okP')} ${when(r.hold_until)}</p><p class="acts"><a class="btn" target="_blank" rel="noopener" href="${wa(id)}">${t('okW')}</a><button class="btn g" data-a="x">${t('close')}</button></p>`); }
+    catch (x) { er.textContent = t(x.message === 'taken' ? 'taken' : x.message === 'limit' ? 'limit' : 'err'); b.disabled = false; }
+  };
+}
+function favDlg() { dialog(t('fav'), fav.size ? `${[...fav].sort((a, b) => a - b).map(i => row(U(i))).join('')}${fav.size > 1 ? `<p style="margin-top:18px"><button class="btn" data-a="cmpfav">${t('cmpFav')}</button></p>` : ''}` : `<p>${t('favEmpty')}</p>`); }
+function cmpDlg() {
+  const ids = [...cmp]; if (ids.length < 1) return dialog(t('cmp'), `<p>${t('cmpEmpty')}</p>`);
+  const col = f => ids.map(i => `<td>${f(U(i), i)}</td>`).join(''), num = f => { const x = ids.map(i => f(U(i))), b = Math.max(...x); return x.map(n => `<td class="num ${ids.length > 1 && n === b && Math.min(...x) !== b ? 'best' : ''}">${n.toFixed(1)}</td>`).join(''); };
+  const ps = ids.map(i => U(i).price), low = Math.min(...ps.filter(Boolean)), fl = (k, u) => FLOORS[u.t][k].rooms.reduce((a, r) => a + r.m, 0);
+  dialog(t('cmp'), `<div class="cmp"><table><thead><tr><th></th>${ids.map(i => `<th><img src="${im(FACADE[U(i).t])}" alt=""><b>${t('villa')} <span class="num">${i}</span></b></th>`).join('')}</tr></thead><tbody>
+   <tr><td>${t('type')}</td>${col(u => t(u.t))}</tr><tr><td>${t('status')}</td>${col((u, i) => stat(i))}</tr><tr><td>${t('price')}</td>${ids.map(i => `<td class="${ids.length > 1 && U(i).price === low && ps.some(p => p !== low) ? 'best' : ''}">${money(U(i).price)}</td>`).join('')}</tr>
+   <tr><td>${t('netAll')} (${t('m2')})</td>${num(u => net(u.t))}</tr>${[0, 1, 2, 3].map(k => `<tr><td>${L(FLOORS.One[k])}</td>${num(u => fl(k, u))}</tr>`).join('')}<tr><td>${t('floorOut')}</td>${num(u => net(u.t, true))}</tr>
+   <tr><td>${t('elev')}</td>${col(u => t(u.t === 'Two' ? 'yes' : 'dash'))}</tr>
+   <tr><td></td>${ids.map(i => `<td><button class="btn" data-open="${i}">${t('open')}</button> <button class="tg" data-cmp="${i}" aria-label="${t('rmCmp')}">${I.x}</button></td>`).join('')}</tr></tbody></table></div>`, true);
+}
+function loginDlg() {
+  dialog(t('staff'), `<form><label class="fld">${t('pass')}<input type="password" name="p" autocomplete="current-password" required></label><p class="er" role="alert"></p><button class="btn" style="width:100%">${t('enter')}</button></form>`);
+  D.querySelector('form').onsubmit = async e => { e.preventDefault(); const b = e.target.querySelector('.btn'); b.disabled = true; let ok = false; try { ok = await store.login(e.target.p.value); } catch {} if (ok) adminDlg(); else { D.querySelector('.er').textContent = t('bad'); b.disabled = false; } };
+}
+async function adminDlg() {
+  const tabs = `<div class="tabs"><button class="btn ${admTab === 'v' ? '' : 'g'}" data-tab="v">${t('tabV')}</button><button class="btn ${admTab === 'b' ? '' : 'g'}" data-tab="b">${t('tabB')}</button></div>`;
+  if (admTab === 'v') return dialog(t('manage'), `${tabs}<div class="adm"><table><thead><tr><th>${t('villa')}</th><th>${t('type')}</th><th>${t('price')} (${t('sar')})</th><th>${t('status')}</th></tr></thead><tbody>${VILLAS.map(v => `<tr data-id="${v.id}"><td class="num">${v.id}</td><td>${t(v.t)}</td><td><input inputmode="numeric" data-price value="${U(v.id).price?.toLocaleString('en-US') ?? ''}" aria-label="${t('price')} ${v.id}"></td><td><select data-status aria-label="${t('status')} ${v.id}">${['available', 'reserved', 'sold'].map(s => `<option value="${s}" ${ST(v.id) === s ? 'selected' : ''}>${t(s)}</option>`).join('')}</select></td></tr>`).join('')}</tbody></table></div>`, true);
+  let bs; try { bs = await store.bookings(); } catch { return toast(t('err')); }
+  dialog(t('manage'), tabs + (bs.length ? bs.map(b => `<div class="bk"><div><b style="font-weight:500">${t('villa')} <span class="num">${b.villa_id}</span>: ${esc(b.name)}</b> <a class="num" dir="ltr" href="tel:${esc(b.phone)}">${esc(b.phone)}</a><br>${when(b.created_at)}، ${t(b.status)}${b.note ? `<br>${esc(b.note)}` : ''}</div>${b.status === 'pending' ? `<div class="acts"><button class="btn" data-dec="confirmed" data-b="${b.id}">${t('confirm')}</button><button class="btn g" data-dec="cancelled" data-b="${b.id}">${t('cancel')}</button></div>` : ''}</div>`).join('') : `<p>${t('noB')}</p>`), true);
+}
+D.addEventListener('change', async e => {
+  const tr = e.target.closest('tr[data-id]'); if (!tr) return; const id = +tr.dataset.id; let patch;
+  if (e.target.matches('[data-status]')) patch = { status: e.target.value };
+  else if (e.target.matches('[data-price]')) { const s = e.target.value.replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[^\d.]/g, ''), p = s ? Math.round(+s) : null; if (p !== null && !(p >= 1e5 && p <= 1e8)) { toast(t('badPrice')); e.target.value = U(id).price?.toLocaleString('en-US') ?? ''; return; } patch = { price: p }; e.target.value = p?.toLocaleString('en-US') ?? ''; }
+  if (!patch) return;
+  try { await store.update(id, patch); toast(t('saved')); } catch { toast(t('err')); e.target.value = 'status' in patch ? ST(id) : U(id).price?.toLocaleString('en-US') ?? ''; }
+});
+
+/* ---------- plan file ---------- */
+async function plan(mode) {
+  toast(t('preparing')); const v = U(current);
+  try {
+    const { sheets, pdf } = await import('./sheet.js'), cs = await sheets(v, moneyT(v.price), store.demo);
+    if (mode === 'pdf') { const a = document.createElement('a'); a.href = URL.createObjectURL(await pdf(cs)); a.download = `AlMuather-Villa-${v.id}.pdf`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); }
+    else { const P = $('#print'); P.innerHTML = cs.map(c => `<img src="${c.toDataURL('image/jpeg', .9)}">`).join(''); await Promise.all([...P.children].map(i => i.decode())); document.body.classList.add('printing'); addEventListener('afterprint', () => { document.body.classList.remove('printing'); P.innerHTML = ''; }, { once: true }); print(); }
+  } catch (e) { console.error(e); toast(t('err')); }
+}
+
+/* ---------- actions ---------- */
+const refreshToggles = () => { renderUI(); renderList(); renderBar(); if (current) $('#vtg').innerHTML = tgl(current, true); };
+function relang() { setLang(lang === 'ar' ? 'en' : 'ar'); renderUI(); renderMain(); renderBar(); light(null); paint(); if (current) renderVilla(current); }
+const A = {
+  lang: relang, favs: favDlg, cmp: cmpDlg, unlight: () => light(null), x: () => D.close(), pdf: () => plan('pdf'), print: () => plan('print'),
+  back: () => { if (busy) return; history.pushState(null, '', location.pathname + location.search); leave(); },
+  night: () => { scene.setNight(!scene.night); renderUI(); }, zin: () => zoom(1.4), zout: () => zoom(1 / 1.4),
+  reset: () => { F.type = F.status = 'all'; sync(); }, cmpclear: () => { cmp.clear(); keep('muather-cmp', cmp); refreshToggles(); },
+  cmpfav: () => { cmp.clear(); [...fav].slice(0, 3).forEach(i => cmp.add(i)); keep('muather-cmp', cmp); refreshToggles(); cmpDlg(); },
+  staff: () => store.staff ? adminDlg() : loginDlg(), out: () => store.logout(),
+};
+document.addEventListener('click', async e => {
+  const b = e.target.closest('button,a[data-open]'); if (!b) return; const d = b.dataset;
+  if (d.a) return A[d.a]();
+  if (d.open) { if (e.metaKey || e.ctrlKey) return; e.preventDefault(); if (D.open) D.close(); if (current) { location.hash = `#/villa/${d.open}`; return; } return go(+d.open); }
+  if (d.f) { F[d.f] = d.v; light(null); return sync(); }
+  if (d.fav) { const i = +d.fav; fav.has(i) ? fav.delete(i) : fav.add(i); keep('muather-fav', fav); refreshToggles(); if (D.open) favDlg(); return; }
+  if (d.cmp) { const i = +d.cmp, inC = !!b.closest('.cmp'); if (cmp.has(i)) cmp.delete(i); else if (cmp.size >= 3) return toast(t('cmpMax')); else cmp.add(i); keep('muather-cmp', cmp); refreshToggles(); if (D.open) inC ? cmpDlg() : favDlg(); return; }
+  if (d.floor) return setFloor(+d.floor);
+  if (d.book) return bookDlg(+d.book);
+  if (d.tab) { admTab = d.tab; return adminDlg(); }
+  if (d.dec) { b.disabled = true; try { await store.decide(+d.b, d.dec); toast(t('saved')); } catch { toast(t('err')); } adminDlg(); }
+});
+setTimeout(() => $('#ui').classList.remove('first'), 2500);
+function sync() { renderUI(); renderList(); paint(); }
+store.onChange(() => {
+  sync(); renderBar();
+  if (current && $('#vfacts')) { $('#vfacts').innerHTML = facts(current); $('#vcta').innerHTML = $('#vcta2').innerHTML = cta(current); $('#vprice').innerHTML = money(U(current).price); }
+  if (hot) { const h = hot; hot = null; light(h); }
+});
+
+setLang(lang); renderUI(); renderMain(); paint(); scene.size(); route();
+const t0 = performance.now(), intro = $('#intro'), opened = () => {
+  if (intro.classList.contains('out')) return;
+  intro.classList.add('out'); setTimeout(() => { intro.hidden = true; }, 800);
+  if (!current && !busy) { scene.cam.z = 1.22; scene.start(); scene.fly({ x: 1262, y: 800, z: 1 }, 1700, { ease: e => 1 - (1 - e) ** 3 }); }
+};
+intro.onclick = opened; setTimeout(opened, 4500);
+scene.load().catch(e => console.warn(e)).finally(() => { if (!current) scene.start(); setTimeout(opened, Math.max(0, 1500 - (performance.now() - t0))); });
+store.init().catch(e => { console.error(e); toast(t('loadErr')); });
