@@ -1,8 +1,8 @@
-import { CONFIG } from './config.js?v=20261224b';
-import { FLOORS, VILLAS } from './data.js?v=20261224b';
-import * as store from './store.js?v=20261224b';
-import { createScene, W, H } from './scene.js?v=20261224b';
-import { t, L, lang, setLang, FEATURES, PLACES, GALLERY, FACADE } from './i18n.js?v=20261224b';
+import { CONFIG } from './config.js?v=20261224c';
+import { FLOORS, VILLAS } from './data.js?v=20261224c';
+import * as store from './store.js?v=20261224c';
+import { createScene, W, H } from './scene.js?v=20261224c';
+import { t, L, lang, setLang, FEATURES, PLACES, GALLERY, FACADE } from './i18n.js?v=20261224c';
 
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
@@ -266,7 +266,7 @@ D.addEventListener('change', e => { const tr = e.target.closest('tr[data-id]'); 
 async function plan(mode) {
   toast(t('preparing')); const v = U(current);
   try {
-    const { sheets, pdf } = await import('./sheet.js?v=20261224b'), cs = await sheets(v);
+    const { sheets, pdf } = await import('./sheet.js?v=20261224c'), cs = await sheets(v);
     if (mode === 'pdf') { const a = document.createElement('a'); a.href = URL.createObjectURL(await pdf(cs)); a.download = `AlMuather-Villa-${v.id}.pdf`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); }
     else { const P = $('#print'); P.innerHTML = cs.map(c => `<img src="${c.toDataURL('image/jpeg', .9)}">`).join(''); await Promise.all([...P.children].map(i => i.decode())); document.body.classList.add('printing'); addEventListener('afterprint', () => { document.body.classList.remove('printing'); P.innerHTML = ''; }, { once: true }); print(); }
   } catch (e) { console.error(e); toast(t('err')); }
@@ -309,7 +309,9 @@ store.onChange(() => {
 
 /* ---------- entry: client or staff ---------- */
 const G = $('#gate'), under = [$('#app'), V, $('#bar')], HOME = { x: 1262, y: 800, z: 1 };
+let setT;
 function gate() {
+  clearTimeout(setT); G.classList.toggle('set', !!G.dataset.on && !G.hidden); G.dataset.on = 1; setT = setTimeout(() => G.classList.add('set'), 3700); // a language change must not replay the opening
   entered = false; scene.stop();
   document.body.classList.add('gated'); under.forEach(e => { e.inert = true; }); G.hidden = false; G.classList.remove('out', 'solo', 'pw');
   G.querySelector('.act').innerHTML = `<button class="ib lg" data-a="lang">${t('lang')}</button><h1>${t('brand')}</h1><p>${t('gateP')}</p>
@@ -322,14 +324,14 @@ async function ungate() {
   if (entered) return; entered = true;
   await Promise.race([loaded, new Promise(r => setTimeout(r, 2500))]);
   under.forEach(e => { e.inert = false; }); document.body.classList.remove('gated');
-  const home = !current && !busy; if (home) { document.body.classList.add('arriving'); scene.cam.z = 1.16; scene.start(true); }
+  const home = !current && !busy; if (home) { document.body.classList.add('arriving'); scene.cam.z = 1.5; scene.start(true); }
   await new Promise(r => { setTimeout(r, 250); requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(r))); }); // first frames are drawn before the fade
-  G.classList.add('out', 'set'); setTimeout(() => { if (entered) G.hidden = true; }, 850);
-  if (home && !current && !busy) await scene.fly(HOME, 1900, { ease: e => 1 - (1 - e) ** 3 });
+  G.classList.add('out', 'set'); setTimeout(() => { if (entered) G.hidden = true; }, 1150);
+  if (home && !current && !busy) await scene.fly(HOME, 2600, { ease: e => 1 - (1 - e) ** 4 });
   document.body.classList.remove('arriving');
   if (home) scene.play(); // the traffic clip joins once the move has finished
 }
 const loaded = scene.load().catch(e => console.warn(e)).then(() => scene.size());
-setLang(lang); if (!store.role) { gate(); setTimeout(() => G.classList.add('set'), 2400); } renderUI(); renderMain(); paint(); scene.size(); route();
-if (store.role) setTimeout(ungate, 1700);
+setLang(lang); if (!store.role) { gate(); } renderUI(); renderMain(); paint(); scene.size(); route();
+if (store.role) setTimeout(ungate, 2300);
 store.init().catch(e => { console.error(e); toast(t('loadErr')); });
