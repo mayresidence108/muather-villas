@@ -26,7 +26,7 @@ const S = {
   floorIn: ['صافي الداخلي', 'Net indoor'], floorOut: ['صافي التراسات والسطح', 'Net terraces and roof'],
   netAll: ['مجموع المساحات الصافية', 'Total net area'], land: ['مساحة الأرض', 'Land area'], built: ['مسطح البناء', 'Built-up area'],
   netNote: ['المساحات صافية داخل الجدران وتقريبية.', 'Net internal areas, approximate.'],
-  pic: ['صورة', 'Picture'], prev: ['السابق', 'Previous'], next: ['التالي', 'Next'], lv: ['المستويات', 'Levels'],
+  pic: ['صورة', 'Picture'], prev: ['السابق', 'Previous'], next: ['التالي', 'Next'], fTot: ['المجموع الصافي', 'Net total'], fIn: ['المساحة الداخلية', 'Indoor area'], fOut: ['التراسات والسطح', 'Terraces, roof'], fLift: ['مصعد داخلي', 'Internal lift'],
   gallery: ['من داخل الفيلا', 'Inside the villa'], illus: ['الصور توضيحية.', 'Images are illustrative.'],
   book: ['احجز عبر واتساب', 'Reserve on WhatsApp'], call: ['اتصل بنا', 'Call us'], ask: ['اسأل عن فيلا مشابهة', 'Ask about a similar villa'], wa: ['واتساب', 'WhatsApp'], pdf: ['تنزيل المخطط PDF', 'Download plan PDF'], print: ['طباعة', 'Print'],
   preparing: ['نجهّز الملف…', 'Preparing the file…'], addFav: ['أضف للمفضلة', 'Add to favourites'], rmFav: ['احذف من المفضلة', 'Remove from favourites'],

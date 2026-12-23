@@ -1,8 +1,8 @@
-import { CONFIG } from './config.js?v=20261224d';
-import { FLOORS, VILLAS } from './data.js?v=20261224d';
-import * as store from './store.js?v=20261224d';
-import { createScene, W, H } from './scene.js?v=20261224d';
-import { t, L, lang, setLang, FEATURES, PLACES, GALLERY, FACADE } from './i18n.js?v=20261224d';
+import { CONFIG } from './config.js?v=20261224e';
+import { FLOORS, VILLAS } from './data.js?v=20261224e';
+import * as store from './store.js?v=20261224e';
+import { createScene, W, H } from './scene.js?v=20261224e';
+import { t, L, lang, setLang, FEATURES, PLACES, GALLERY, FACADE } from './i18n.js?v=20261224e';
 
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
@@ -155,7 +155,7 @@ function renderVilla(id, dive) {
   V.innerHTML = `<div class="vh"><img src="${im(FACADE[v.t])}" alt="${t(v.t)}">${clip ? `<video src="${clip}" autoplay muted playsinline></video>` : ''}
     <div class="vtop"><button class="ib" data-a="back">${I.up}<span>${t('back')}</span></button><span id="vsw">${swap()}</span><span id="vtg" style="display:flex;gap:6px">${tgl(id, true)}</span></div>
     <div class="vt"><div><h1>${t('villa')} <span>${id}</span></h1><div id="vfacts">${facts(id)}</div></div><div class="acts" id="vcta">${cta(id)}</div></div></div>
-   <section class="s facts"><dl>${[o.land && ['land', n1(o.land)], o.built && ['built', n1(o.built)], ['netAll', n1(net(v.t))], ['floorIn', n1(net(v.t, false))], ['floorOut', n1(net(v.t, true))], ['bedrooms', '<span class="num">5</span>'], ['lv', '<span class="num">4</span>'], v.t === 'Two' && ['elev', t('yes')]].filter(Boolean).map(([k, x]) => `<div><dt>${t(k)}</dt><dd>${x}</dd></div>`).join('')}</dl></section>
+   <section class="s facts"><dl>${[o.land && ['land', n1(o.land)], o.built && ['built', n1(o.built)], ['fTot', n1(net(v.t))], ['fIn', n1(net(v.t, false))], ['fOut', n1(net(v.t, true))], ['bedrooms', '<span class="num">5</span>'], v.t === 'Two' && ['fLift', t('yes')]].filter(Boolean).map(([k, x]) => `<div><dt>${t(k)}</dt><dd>${x}</dd></div>`).join('')}</dl></section>
    <section class="s plans" id="plans"><h2>${t('plans')}</h2><div class="stack" role="tablist" aria-label="${t('plans')}">${[3, 2, 1, 0].map(i => `<button role="tab" data-floor="${i}"><b>${L(FLOORS[v.t][i])}</b><small><span class="num">${FLOORS[v.t][i].rooms.reduce((a, r) => a + r.m, 0).toFixed(0)}</span> ${t('m2')}</small></button>`).join('')}</div>
     <div class="view">${FLOORS[v.t].map((f, i) => `<div class="pl" data-i="${i}" style="--r:${f.ratio}"><img src="${f.img}" alt="${L(f)}">${f.rooms.map((r, k) => `<button class="pin" tabindex="-1" data-r="${k}" style="left:${r.x * 100}%;top:${r.y * 100}%" aria-label="${esc(L(r))}"></button>`).join('')}</div>`).join('')}</div>
     <div id="areas"></div></section>
@@ -272,7 +272,7 @@ D.addEventListener('change', e => { const tr = e.target.closest('tr[data-id]'); 
 async function plan(mode) {
   toast(t('preparing')); const v = U(current);
   try {
-    const { sheets, pdf } = await import('./sheet.js?v=20261224d'), cs = await sheets(v);
+    const { sheets, pdf } = await import('./sheet.js?v=20261224e'), cs = await sheets(v);
     if (mode === 'pdf') { const a = document.createElement('a'); a.href = URL.createObjectURL(await pdf(cs)); a.download = `AlMuather-Villa-${v.id}.pdf`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); }
     else { const P = $('#print'); P.innerHTML = cs.map(c => `<img src="${c.toDataURL('image/jpeg', .9)}">`).join(''); await Promise.all([...P.children].map(i => i.decode())); document.body.classList.add('printing'); addEventListener('afterprint', () => { document.body.classList.remove('printing'); P.innerHTML = ''; }, { once: true }); print(); }
   } catch (e) { console.error(e); toast(t('err')); }

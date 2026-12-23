@@ -185,7 +185,8 @@ dialog[open]{animation:rise .5s both var(--ease)}
  .about,.loc,.end{grid-template-columns:1fr}.stats{grid-template-columns:1fr 1fr;gap:10px 0}.loc .cats{gap:26px 22px}
  .vt{grid-template-columns:1fr}.vt .btn{flex:1}
  .plans{grid-template-columns:minmax(0,1fr)}.stack b{font-size:.98rem;white-space:nowrap}.stack small{font-size:.8rem}.stack button{height:58px}.view{--w:calc(100vw - 40px);height:min(calc((100vw - 40px)/.6),calc(100svh - 290px))}
- .facts dl{flex-wrap:wrap}.facts dl>div,.facts dl>div:first-child{flex:1 1 28%;padding:12px 0;border:0;border-top:1px solid var(--line)}.facts dl>div:nth-child(-n+3){flex-basis:50%}.facts dl>div:first-child{flex-basis:100%;border:0}
+ .facts dl>div,.facts dl>div:first-child{flex:1 1 auto;padding:12px 0 10px;padding-inline-start:8px}.facts dl>div:first-child{padding-inline-start:0}
+ .facts dt{font-size:.8rem;line-height:1.35;width:min-content}.facts dd,.facts dl>div:first-child dd{font-size:clamp(.98rem,4.5vw,1.25rem);line-height:1.4;margin-top:4px}.facts dl>div:first-child dd{font-weight:500}
  section.s.pics{grid-template-columns:minmax(0,1fr);gap:14px;margin-inline:0;padding-inline:20px}.pics>div:first-child{display:flex;align-items:baseline;justify-content:space-between}.gal{display:flex;overflow-x:auto;gap:8px;margin-inline:-20px;padding-inline:20px;scroll-snap-type:x proximity;scroll-padding-inline:20px;scrollbar-width:none}.gal button{flex:0 0 44%;scroll-snap-align:start}
  .atstage #bar{bottom:130px;justify-items:start}
  .vbar .hid,.vbar .acts .acts .btn+.btn,.vbar>div:first-child{display:none}.vbar .acts{flex:1;flex-wrap:nowrap}.vbar .btn{flex:1}.vbar .btn{padding-inline:12px;white-space:nowrap}html[lang=en] .vbar .btn{padding-inline:8px;font-size:.95rem}html[lang=en] .vbar .acts{gap:8px}html[lang=en] .stack b{font-size:.88rem}.dh,.db{padding-inline:18px}
