@@ -1,8 +1,8 @@
-import { CONFIG } from './config.js?v=20261224c';
-import { FLOORS, VILLAS } from './data.js?v=20261224c';
-import * as store from './store.js?v=20261224c';
-import { createScene, W, H } from './scene.js?v=20261224c';
-import { t, L, lang, setLang, FEATURES, PLACES, GALLERY, FACADE } from './i18n.js?v=20261224c';
+import { CONFIG } from './config.js?v=20261224d';
+import { FLOORS, VILLAS } from './data.js?v=20261224d';
+import * as store from './store.js?v=20261224d';
+import { createScene, W, H } from './scene.js?v=20261224d';
+import { t, L, lang, setLang, FEATURES, PLACES, GALLERY, FACADE } from './i18n.js?v=20261224d';
 
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
@@ -155,12 +155,11 @@ function renderVilla(id, dive) {
   V.innerHTML = `<div class="vh"><img src="${im(FACADE[v.t])}" alt="${t(v.t)}">${clip ? `<video src="${clip}" autoplay muted playsinline></video>` : ''}
     <div class="vtop"><button class="ib" data-a="back">${I.up}<span>${t('back')}</span></button><span id="vsw">${swap()}</span><span id="vtg" style="display:flex;gap:6px">${tgl(id, true)}</span></div>
     <div class="vt"><div><h1>${t('villa')} <span>${id}</span></h1><div id="vfacts">${facts(id)}</div></div><div class="acts" id="vcta">${cta(id)}</div></div></div>
-   <section class="s intro"><p>${t('d_' + v.t)}</p><dl>${o.land ? `<dt>${t('land')}</dt><dd>${n1(o.land)}</dd>` : ''}${o.built ? `<dt>${t('built')}</dt><dd>${n1(o.built)}</dd>` : ''}
-     <dt>${t('netAll')}</dt><dd>${n1(net(v.t))}</dd><dt>${t('floorIn')}</dt><dd>${n1(net(v.t, false))}</dd><dt>${t('floorOut')}</dt><dd>${n1(net(v.t, true))}</dd><dt>${t('bedrooms')}</dt><dd class="num">5</dd>${v.t === 'Two' ? `<dt>${t('elev')}</dt><dd>${t('yes')}</dd>` : ''}</dl></section>
+   <section class="s facts"><dl>${[o.land && ['land', n1(o.land)], o.built && ['built', n1(o.built)], ['netAll', n1(net(v.t))], ['floorIn', n1(net(v.t, false))], ['floorOut', n1(net(v.t, true))], ['bedrooms', '<span class="num">5</span>'], ['lv', '<span class="num">4</span>'], v.t === 'Two' && ['elev', t('yes')]].filter(Boolean).map(([k, x]) => `<div><dt>${t(k)}</dt><dd>${x}</dd></div>`).join('')}</dl></section>
    <section class="s plans" id="plans"><h2>${t('plans')}</h2><div class="stack" role="tablist" aria-label="${t('plans')}">${[3, 2, 1, 0].map(i => `<button role="tab" data-floor="${i}"><b>${L(FLOORS[v.t][i])}</b><small><span class="num">${FLOORS[v.t][i].rooms.reduce((a, r) => a + r.m, 0).toFixed(0)}</span> ${t('m2')}</small></button>`).join('')}</div>
     <div class="view">${FLOORS[v.t].map((f, i) => `<div class="pl" data-i="${i}" style="--r:${f.ratio}"><img src="${f.img}" alt="${L(f)}">${f.rooms.map((r, k) => `<button class="pin" tabindex="-1" data-r="${k}" style="left:${r.x * 100}%;top:${r.y * 100}%" aria-label="${esc(L(r))}"></button>`).join('')}</div>`).join('')}</div>
     <div id="areas"></div></section>
-   <section class="s" style="padding-top:0"><h2>${t('gallery')}</h2><div class="gal">${GALLERY[v.t].map(g => `<figure><img src="${im(g)}" alt="" loading="lazy"></figure>`).join('')}</div><p class="note">${t('illus')}</p></section>
+   <section class="s pics"><div><h3>${t('gallery')}</h3><p class="note">${t('illus')}</p></div><div class="gal">${GALLERY[v.t].map((g, i) => `<button data-pic="${i}" aria-label="${t('pic')} ${i + 1}"><img src="${im(g)}" alt="" loading="lazy"></button>`).join('')}</div></section>
    <div class="vbar"><div><b style="font-weight:500">${t('villa')} <span class="num">${id}</span></b> <span class="hid" id="vprice">${area(id)}</span></div><div class="acts"><button class="btn g hid" data-a="print">${t('print')}</button><button class="btn g" data-a="pdf">${t('pdf')}</button><span id="vcta2" class="acts">${cta(id)}</span></div></div>`;
   const vid = $('#villa video'); if (vid) vid.onended = vid.onerror = () => vid.remove();
   V.classList.add('athero'); new IntersectionObserver(([e]) => V.classList.toggle('athero', e.isIntersecting), { root: V, rootMargin: '-45% 0px 0px 0px' }).observe($('#villa .vh'));
@@ -207,6 +206,13 @@ addEventListener('popstate', route); addEventListener('hashchange', route);
 const D = $('#dlg');
 function dialog(title, body, wide) { D.className = wide ? 'wide lite' : 'lite'; D.innerHTML = `<div class="dh"><h2 tabindex="-1" autofocus>${title}</h2><button class="ib" data-a="x" aria-label="${t('close')}">${I.x}</button></div><div class="db">${body}</div>`; if (!D.open) D.showModal(); D.scrollTop = 0; }
 D.addEventListener('click', e => { if (e.target === D) D.close(); });
+let picAt = 0;
+function picDlg(i) { // full-size picture, opened from the small strip
+  const g = GALLERY[U(current).t]; picAt = (i + g.length) % g.length;
+  D.className = 'lb'; D.innerHTML = `<img src="${im(g[picAt])}" alt="${t('pic')} ${picAt + 1}"><button class="ib x" data-a="x" aria-label="${t('close')}">${I.x}</button><div><button class="ib" data-pic="${picAt - 1}">${t('prev')}</button><span class="num" dir="ltr">${picAt + 1} / ${g.length}</span><button class="ib" data-pic="${picAt + 1}" autofocus>${t('next')}</button></div>`;
+  if (!D.open) D.showModal();
+}
+D.addEventListener('keydown', e => { if (D.className !== 'lb' || !/^Arrow(Left|Right)$/.test(e.key)) return; e.preventDefault(); picDlg(picAt + ((e.key === 'ArrowLeft') === (lang === 'ar') ? 1 : -1)); });
 function favDlg() { dialog(t('fav'), fav.size ? `${[...fav].sort((a, b) => a - b).map(i => row(U(i))).join('')}${fav.size > 1 ? `<p style="margin-top:18px"><button class="btn" data-a="cmpfav">${t('cmpFav')}</button></p>` : ''}` : `<p>${t('favEmpty')}</p>`); }
 function cmpDlg() {
   const ids = [...cmp]; if (ids.length < 1) return dialog(t('cmp'), `<p>${t('cmpEmpty')}</p>`);
@@ -266,7 +272,7 @@ D.addEventListener('change', e => { const tr = e.target.closest('tr[data-id]'); 
 async function plan(mode) {
   toast(t('preparing')); const v = U(current);
   try {
-    const { sheets, pdf } = await import('./sheet.js?v=20261224c'), cs = await sheets(v);
+    const { sheets, pdf } = await import('./sheet.js?v=20261224d'), cs = await sheets(v);
     if (mode === 'pdf') { const a = document.createElement('a'); a.href = URL.createObjectURL(await pdf(cs)); a.download = `AlMuather-Villa-${v.id}.pdf`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); }
     else { const P = $('#print'); P.innerHTML = cs.map(c => `<img src="${c.toDataURL('image/jpeg', .9)}">`).join(''); await Promise.all([...P.children].map(i => i.decode())); document.body.classList.add('printing'); addEventListener('afterprint', () => { document.body.classList.remove('printing'); P.innerHTML = ''; }, { once: true }); print(); }
   } catch (e) { console.error(e); toast(t('err')); }
@@ -292,6 +298,7 @@ document.addEventListener('click', async e => {
   if (d.f) { F[d.f] = d.v; light(null); return sync(); }
   if (d.fav) { const i = +d.fav; fav.has(i) ? fav.delete(i) : fav.add(i); keep('muather-fav', fav); refreshToggles(); if (D.open) favDlg(); return; }
   if (d.cmp) { const i = +d.cmp, inC = !!b.closest('.cmp'); if (cmp.has(i)) cmp.delete(i); else if (cmp.size >= 3) return toast(t('cmpMax')); else cmp.add(i); keep('muather-cmp', cmp); refreshToggles(); if (D.open) inC ? cmpDlg() : favDlg(); return; }
+  if (d.pic) return picDlg(+d.pic);
   if (d.floor) return setFloor(+d.floor);
   if (d.set) return mark(+d.id, d.set);
   if (d.show) { F.type = d.show; F.status = 'all'; sync(); return $('#villas').scrollIntoView(); }
