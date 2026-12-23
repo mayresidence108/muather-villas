@@ -1,145 +1,106 @@
-// Data layer. Same interface for demo mode (localStorage) and Supabase.
+// Villa statuses. Everyone reads status.json from the site; staff write it through the GitHub API
+// with an edit key that is limited to this one repository and stays on their device.
 import { CONFIG } from './config.js';
 import { VILLAS } from './data.js';
 
-export const demo = !CONFIG.supabaseUrl;
-const subs = new Set();
-export const units = new Map(VILLAS.map(v => [v.id, { ...v, price: null, status: 'available', hold: null }]));
-export let staff = false;
-export let ready = false;
+export const STATES = ['available', 'reserved', 'sold'];
+export const units = new Map(VILLAS.map(v => [v.id, { ...v, status: 'available' }]));
+export let role = null;      // null | 'client' | 'staff'
+export let canWrite = false; // a working edit key is saved on this device
+export let ready = false;    // statuses have loaded at least once
+const subs = new Set(), emit = () => subs.forEach(f => f());
 export const onChange = f => (subs.add(f), () => subs.delete(f));
-const emit = () => subs.forEach(f => f());
+export const isStaff = () => role === 'staff';
+export const statusOf = id => ready ? units.get(id).status : '';
 
-const live = u => u.status === 'reserved' && u.hold && new Date(u.hold) < new Date() ? 'available' : u.status;
-export const statusOf = id => live(units.get(id));
+const G = CONFIG.github, API = `https://api.github.com/repos/${G.owner}/${G.repo}`;
+const RK = 'muather-role', TK = 'muather-edit-key';
+const get = (s, k) => { try { return s.getItem(k); } catch { return null; } };
+const put = (s, k, v) => { try { v ? s.setItem(k, v) : s.removeItem(k); } catch {} };
+let key = null, last = '', writing = 0;
+const headers = k => ({ Accept: 'application/vnd.github+json', Authorization: `Bearer ${k}` });
+const enc = s => btoa(String.fromCharCode(...new TextEncoder().encode(s)));
+const dec = s => new TextDecoder().decode(Uint8Array.from(atob(s.replace(/\s/g, '')), c => c.charCodeAt(0)));
+const clean = d => (d && typeof d === 'object' && d.villas && typeof d.villas === 'object' ? d : { villas: {} });
+const stateIn = (d, id) => (STATES.includes(d.villas[id]?.s) ? d.villas[id].s : 'available');
 
-function apply(rows) {
-  for (const r of rows) {
-    const u = units.get(r.id);
-    if (u) Object.assign(u, { price: r.price, status: r.status, hold: r.hold_until || null });
+async function read() {
+  if (key) {
+    const r = await fetch(`${API}/contents/${G.path}?ref=${G.branch}&t=${Date.now()}`, { headers: headers(key), cache: 'no-store' });
+    if (r.ok) { const j = await r.json(); return { data: clean(JSON.parse(dec(j.content))), sha: j.sha }; }
+    if (r.status === 401) dropKey(); // revoked or expired: carry on as a reader
+    else throw new Error('offline');
   }
-  ready = true;
+  const r = await fetch(`${G.path}?t=${Date.now()}`, { cache: 'no-store' });
+  if (!r.ok) throw new Error('offline');
+  return { data: clean(await r.json()) };
+}
+function apply(d) {
+  const now = VILLAS.map(v => stateIn(d, v.id)).join();
+  if (ready && now === last) return;
+  last = now; ready = true;
+  for (const v of VILLAS) units.get(v.id).status = stateIn(d, v.id);
   emit();
 }
+async function poll() {
+  if (writing) return;
+  const { data } = await read();
+  if (!writing) apply(data);
+}
+function dropKey() { key = null; canWrite = false; put(localStorage, TK); emit(); }
 
-/* ---------- demo ---------- */
-const KEY = 'muather-demo-v1';
-const chan = 'BroadcastChannel' in window ? new BroadcastChannel(KEY) : null;
-function seed() {
-  const sold = new Set([5, 18, 24, 31, 42]), held = new Set([9, 16, 29, 37, 45]);
-  return {
-    villas: VILLAS.map(v => ({
-      id: v.id,
-      price: CONFIG.demoPrice[v.t] + (v.id >= 13 && v.id <= 36 ? 0 : 150000),
-      status: sold.has(v.id) ? 'sold' : held.has(v.id) ? 'reserved' : 'available',
-      hold_until: null,
-    })),
-    bookings: [],
-  };
+async function check(k) {
+  const r = await fetch(API, { headers: headers(k), cache: 'no-store' });
+  return r.ok && !!(await r.json()).permissions?.push;
 }
-let mem = null;
-function dbRead() {
-  try { const d = JSON.parse(localStorage.getItem(KEY)); if (d?.villas?.length === VILLAS.length) return d; } catch {}
-  return mem || (mem = seed());
+export async function setKey(k) {
+  if (!await check(k)) return false;
+  key = k; canWrite = true; put(localStorage, TK, k); emit();
+  poll().catch(() => {});
+  return true;
 }
-function dbWrite(d) {
-  mem = d;
-  try { localStorage.setItem(KEY, JSON.stringify(d)); } catch {}
-  chan?.postMessage(1);
-  apply(d.villas);
-}
-
-/* ---------- supabase ---------- */
-let sb = null;
-const must = ({ data, error }) => { if (error) throw new Error(error.message); return data; };
-const pull = async () => apply(must(await sb.from('villas').select('id,price,status,hold_until')));
+export const forgetKey = dropKey;
 
 export async function init() {
-  setInterval(emit, 60000); // holds expire by time
-  if (demo) {
-    apply(dbRead().villas);
-    if (chan) chan.onmessage = () => apply(dbRead().villas);
-    addEventListener('storage', e => { if (e.key === KEY) apply(dbRead().villas); });
-    try { staff = sessionStorage.getItem('muather-staff') === '1'; } catch {}
-    emit();
-    return;
-  }
-  const { createClient } = await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm');
-  sb = createClient(CONFIG.supabaseUrl, CONFIG.supabaseKey);
-  await pull();
-  sb.channel('villas').on('postgres_changes', { event: '*', schema: 'public', table: 'villas' }, pull).subscribe();
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) pull().catch(() => {}); });
-  staff = await isStaff();
-  emit();
+  key = get(localStorage, TK); canWrite = !!key;
+  const again = () => { if (!document.hidden) poll().catch(() => {}); };
+  setInterval(again, 30000);
+  document.addEventListener('visibilitychange', again);
+  await poll();
 }
-async function isStaff() {
-  const { data } = await sb.auth.getSession();
-  if (!data.session) return false;
-  return must(await sb.rpc('is_staff')) === true;
-}
+{ const r = get(sessionStorage, RK); if (r === 'client' || r === 'staff') role = r; }
 
+export function setRole(r) { role = r; put(sessionStorage, RK, r); emit(); }
 export async function login(password) {
-  if (demo) {
-    staff = password === CONFIG.demoPassword;
-    if (staff) try { sessionStorage.setItem('muather-staff', '1'); } catch {}
-  } else {
-    const { error } = await sb.auth.signInWithPassword({ email: CONFIG.staffEmail, password });
-    staff = !error && await isStaff();
-  }
-  emit();
-  return staff;
-}
-export async function logout() {
-  staff = false;
-  if (demo) { try { sessionStorage.removeItem('muather-staff'); } catch {} } else await sb.auth.signOut();
-  emit();
+  const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(password.trim()));
+  const ok = [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('') === CONFIG.staffHash;
+  if (ok) setRole('staff');
+  return ok;
 }
 
-export async function update(id, patch) {
-  if (!staff) throw new Error('not_staff');
-  if (demo) {
-    const d = dbRead(), r = d.villas.find(v => v.id === id);
-    Object.assign(r, patch);
-    if (patch.status) r.hold_until = null;
-    return dbWrite(d);
-  }
-  const body = { ...patch };
-  if (patch.status) body.hold_until = null;
-  must(await sb.from('villas').update(body).eq('id', id).select().single());
-  await pull();
-}
-
-// Resolves to { hold_until }. Throws 'taken' when someone else got there first.
-export async function book({ villa, name, phone, note }) {
-  if (demo) {
-    const d = dbRead(), r = d.villas.find(v => v.id === villa);
-    if (live({ status: r.status, hold: r.hold_until }) !== 'available') throw new Error('taken');
-    r.status = 'reserved';
-    r.hold_until = new Date(Date.now() + CONFIG.holdHours * 36e5).toISOString();
-    d.bookings.unshift({ id: Date.now(), villa_id: villa, name, phone, note, status: 'pending', created_at: new Date().toISOString() });
-    dbWrite(d);
-    return { hold_until: r.hold_until };
-  }
-  const { data, error } = await sb.rpc('request_booking', { p_villa: villa, p_name: name, p_phone: phone, p_note: note });
-  if (error) throw new Error(/taken/.test(error.message) ? 'taken' : /limit/.test(error.message) ? 'limit' : error.message);
-  await pull();
-  return { hold_until: data };
-}
-
-export async function bookings() {
-  if (!staff) return [];
-  if (demo) return dbRead().bookings;
-  return must(await sb.from('bookings').select('*').order('created_at', { ascending: false }).limit(300));
-}
-// decision: 'confirmed' keeps the villa reserved with no expiry; 'cancelled' releases it.
-export async function decide(id, decision) {
-  if (!staff) throw new Error('not_staff');
-  if (demo) {
-    const d = dbRead(), b = d.bookings.find(x => x.id === id), r = d.villas.find(v => v.id === b.villa_id);
-    b.status = decision;
-    if (r.status !== 'sold') Object.assign(r, { hold_until: null, status: decision === 'confirmed' ? 'reserved' : 'available' });
-    return dbWrite(d);
-  }
-  must(await sb.rpc('decide_booking', { p_id: id, p_decision: decision }));
-  await pull();
+// Throws 'key' (no permission), 'changed' (someone else changed it first) or 'offline'.
+let queue = Promise.resolve();
+export function setStatus(id, s) {
+  const seen = units.get(id).status;
+  const job = queue.then(async () => {
+    if (!isStaff() || !key) throw new Error('key');
+    writing++;
+    try {
+      for (let n = 0; n < 3; n++) {
+        const { data, sha } = await read();
+        if (!sha) throw new Error('key');
+        if (stateIn(data, id) === s) return apply(data);
+        if (stateIn(data, id) !== seen) { apply(data); throw new Error('changed'); }
+        data.villas[id] = { s, at: new Date().toISOString() };
+        const r = await fetch(`${API}/contents/${G.path}`, { method: 'PUT', headers: { ...headers(key), 'Content-Type': 'application/json' },
+          body: JSON.stringify({ message: `Villa ${id}: ${s}`, content: enc(JSON.stringify(data, null, 1) + '\n'), branch: G.branch, sha }) });
+        if (r.ok) return apply(data);
+        if ([401, 403, 404].includes(r.status)) throw new Error('key');
+        if (r.status !== 409 && r.status !== 422) throw new Error('offline');
+      }
+      throw new Error('offline');
+    } finally { writing--; }
+  });
+  queue = job.catch(() => {});
+  return job;
 }

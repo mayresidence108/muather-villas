@@ -5,7 +5,7 @@ import { t, L, lang } from './i18n.js';
 const PW = 1488, PH = 2105; // A4 at 180 dpi
 const load = src => new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = src; });
 
-async function page(v, i, price, demo) {
+async function page(v, i) {
   const f = FLOORS[v.t][i], ar = lang === 'ar', c = document.createElement('canvas'); c.width = PW; c.height = PH;
   const x = c.getContext('2d'), [plan, logo] = await Promise.all([load(f.img), load('assets/img/may_logo_108_white.png')]);
   const font = (px, w = 400) => x.font = ar ? `${w} ${px}px "ITF Waha"` : `${w} ${px * 1.12}px "Cormorant Garamond"`;
@@ -26,17 +26,16 @@ async function page(v, i, price, demo) {
   f.rooms.forEach((r, k) => { y += 52; txt(`${k + 1}`, 24, tx, y, '#8e6748', A); txt(L(r), 26, tx + (ar ? -52 : 52), y, '#2b2826', A); txt(r.m.toFixed(1), 26, tz, y, '#2b2826', Z); y += 18; line(); });
   const sum = o => f.rooms.filter(r => r.out === o).reduce((a, r) => a + r.m, 0);
   for (const [k, o] of [['floorIn', false], ['floorOut', true]]) if (sum(o)) { y += 56; txt(t(k), 26, tx, y, '#2b2826', A, 500); txt(sum(o).toFixed(1), 28, tz, y, '#2b2826', Z, 500); }
-  y += 90; txt(t('price'), 26, tx, y, '#8e6748', A, 500); y += 52; txt(price, 38, tx, y, '#141a26', A, 500);
-  if (demo) { y += 42; txt(t('demoP'), 24, tx, y, '#a0452f', A); }
+  y += 90; txt(t('netAll'), 26, tx, y, '#8e6748', A, 500); y += 52; txt(`${FLOORS[v.t].flatMap(f => f.rooms).reduce((a, r) => a + r.m, 0).toFixed(1)} ${t('m2')}`, 38, tx, y, '#141a26', A, 500);
   x.strokeStyle = '#8e6748'; x.beginPath(); x.moveTo(M, PH - 190); x.lineTo(PW - M, PH - 190); x.stroke();
   txt(t('addr'), 26, start, PH - 135, '#2b2826', A); x.direction = 'ltr'; txt(CONFIG.phone, 28, end, PH - 135, '#2b2826', Z, 500); x.direction = ar ? 'rtl' : 'ltr';
   txt(`${t('netNote')} ${t('illus')}`, 22, start, PH - 88, '#77706a', A);
   x.direction = 'ltr'; txt(`${i + 1} / 4`, 22, end, PH - 88, '#77706a', Z);
   return c;
 }
-export async function sheets(v, price, demo) {
+export async function sheets(v) {
   await Promise.all(['400 20px "ITF Waha"', '500 20px "ITF Waha"', '400 20px "Cormorant Garamond"', '500 20px "Cormorant Garamond"'].map(f => document.fonts.load(f, 'فيلا Villa')));
-  const out = []; for (let i = 0; i < 4; i++) out.push(await page(v, i, price, demo)); return out;
+  const out = []; for (let i = 0; i < 4; i++) out.push(await page(v, i)); return out;
 }
 export async function pdf(cs) {
   const enc = new TextEncoder(), parts = [], off = []; let n = 0;
