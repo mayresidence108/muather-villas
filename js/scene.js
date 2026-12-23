@@ -1,6 +1,6 @@
 // The living aerial: WebGL2 camera, tree sway, light, traffic, dusk-to-night, dive.
-import { CONFIG } from './config.js?v=20261224a';
-import { VILLAS } from './data.js?v=20261224a';
+import { CONFIG } from './config.js?v=20261224b';
+import { VILLAS } from './data.js?v=20261224b';
 export const W = 2576, H = 1449;
 const RM = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -242,7 +242,8 @@ export function createScene(canvas, still, onView) {
   addEventListener('resize', size);
   return {
     load, size, fly, cam, get scale() { return scaleOf(); }, get night() { return nightT; },
-    start() { if (!running) { running = true; last = 0; vid?.play().catch(() => {}); raf = requestAnimationFrame(loop); } },
+    start(hold) { if (!running) { running = true; last = 0; if (!hold) vid?.play().catch(() => {}); raf = requestAnimationFrame(loop); } },
+    play() { if (running) vid?.play().catch(() => {}); },
     stop() { running = false; cancelAnimationFrame(raf); vid?.pause(); },
     setNight(v) { nightT = v ? 1 : 0; if (!running) { nightV = nightT; draw(0); } },
     pointer(x, y) { mx = x; my = y; },

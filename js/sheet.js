@@ -1,7 +1,7 @@
 // A4 plan sheets on canvas, then a small hand-built PDF or the print dialog.
-import { CONFIG } from './config.js?v=20261224a';
-import { FLOORS } from './data.js?v=20261224a';
-import { t, L, lang } from './i18n.js?v=20261224a';
+import { CONFIG } from './config.js?v=20261224b';
+import { FLOORS } from './data.js?v=20261224b';
+import { t, L, lang } from './i18n.js?v=20261224b';
 const PW = 1488, PH = 2105; // A4 at 180 dpi
 const load = src => new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = src; });
 

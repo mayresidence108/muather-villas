@@ -1,8 +1,8 @@
-import { CONFIG } from './config.js?v=20261224a';
-import { FLOORS, VILLAS } from './data.js?v=20261224a';
-import * as store from './store.js?v=20261224a';
-import { createScene, W, H } from './scene.js?v=20261224a';
-import { t, L, lang, setLang, FEATURES, PLACES, GALLERY, FACADE } from './i18n.js?v=20261224a';
+import { CONFIG } from './config.js?v=20261224b';
+import { FLOORS, VILLAS } from './data.js?v=20261224b';
+import * as store from './store.js?v=20261224b';
+import { createScene, W, H } from './scene.js?v=20261224b';
+import { t, L, lang, setLang, FEATURES, PLACES, GALLERY, FACADE } from './i18n.js?v=20261224b';
 
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
@@ -35,8 +35,14 @@ let toastT; const toast = m => { const e = $('#toast'); e.textContent = m; e.cla
 const stage = $('#stage'), spots = $('#spots');
 const scene = createScene($('#gl'), $('#still'), (v, vw, vh) => {
   const tx = vw / 2 - v.x * v.s, ty = vh / 2 - v.y * v.s;
-  spots.firstElementChild?.setAttribute('transform', `translate(${tx} ${ty}) scale(${v.s})`);
-  spots.style.setProperty('--k', 1 / v.s);
+  const mk = document.body.classList.contains('arriving') ? null : spots._at; // no marker work while the entry move is running
+  // the slow drift only slides the finished layer; markers are redrawn when the zoom changes or it has slid far
+  if (mk !== null && mk && mk.s === v.s && Math.abs(tx - mk.x) < 60 && Math.abs(ty - mk.y) < 60) spots.style.transform = `translate3d(${tx - mk.x}px,${ty - mk.y}px,0)`;
+  else if (mk !== null) {
+    spots._at = { x: tx, y: ty, s: v.s }; spots.style.transform = 'translate3d(0,0,0)';
+    spots.firstElementChild?.setAttribute('transform', `translate(${tx} ${ty}) scale(${v.s})`);
+    spots.style.setProperty('--k', 1 / v.s);
+  }
   const m = Math.max(.62, Math.min(1.25, v.s * 1.15)) / v.s;
   if (Math.abs(m - (spots._m || 0)) > .002) { spots._m = m; $$('#spots .mk').forEach(g => g.setAttribute('transform', `translate(${g.dataset.c}) scale(${m})`)); }
   if (!$('#still').hidden) Object.assign($('#still').style, { width: W * v.s + 'px', height: H * v.s + 'px', transform: `translate(${tx}px,${ty}px)`, inset: '0 auto auto 0', maxWidth: 'none' });
@@ -83,7 +89,8 @@ spots.addEventListener('click', e => {
   if (touch.matches) light(id); else go(id);
 });
 new IntersectionObserver(([e]) => document.body.classList.toggle('atstage', e.isIntersecting), { rootMargin: '-50% 0px 0px 0px' }).observe(stage);
-new IntersectionObserver(([e]) => { if (!current) e.isIntersecting ? scene.start() : scene.stop(); }).observe(stage);
+let entered = false;
+new IntersectionObserver(([e]) => { if (!current && entered) e.isIntersecting ? scene.start() : scene.stop(); }).observe(stage);
 
 /* ---------- home ---------- */
 const seg = (k, opts, dots) => `<div class="seg" role="group" aria-label="${t(k)}">${opts.map(o => `<button data-f="${k}" data-v="${o}" aria-pressed="${F[k] === o}">${dots && o !== 'all' ? `<span class="dot" style="--c:var(--${o})"></span>` : ''}${o === 'One' ? t('One').split(',')[0] : t(o)}</button>`).join('')}</div>`;
@@ -259,7 +266,7 @@ D.addEventListener('change', e => { const tr = e.target.closest('tr[data-id]'); 
 async function plan(mode) {
   toast(t('preparing')); const v = U(current);
   try {
-    const { sheets, pdf } = await import('./sheet.js?v=20261224a'), cs = await sheets(v);
+    const { sheets, pdf } = await import('./sheet.js?v=20261224b'), cs = await sheets(v);
     if (mode === 'pdf') { const a = document.createElement('a'); a.href = URL.createObjectURL(await pdf(cs)); a.download = `AlMuather-Villa-${v.id}.pdf`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); }
     else { const P = $('#print'); P.innerHTML = cs.map(c => `<img src="${c.toDataURL('image/jpeg', .9)}">`).join(''); await Promise.all([...P.children].map(i => i.decode())); document.body.classList.add('printing'); addEventListener('afterprint', () => { document.body.classList.remove('printing'); P.innerHTML = ''; }, { once: true }); print(); }
   } catch (e) { console.error(e); toast(t('err')); }
@@ -301,29 +308,28 @@ store.onChange(() => {
 });
 
 /* ---------- entry: client or staff ---------- */
-const G = $('#gate'), under = [$('#app'), V, $('#bar')];
+const G = $('#gate'), under = [$('#app'), V, $('#bar')], HOME = { x: 1262, y: 800, z: 1 };
 function gate() {
-  document.body.classList.add('gated'); under.forEach(e => { e.inert = true; }); G.hidden = false; G.className = '';
-  G.innerHTML = `<button class="ib lg" data-a="lang">${t('lang')}</button><div><img src="assets/img/may_logo_108_gold.png" alt="${t('sub')} 108"><h1>${t('brand')}</h1><p>${t('gateP')}</p>
+  entered = false; scene.stop();
+  document.body.classList.add('gated'); under.forEach(e => { e.inert = true; }); G.hidden = false; G.classList.remove('out', 'solo', 'pw');
+  G.querySelector('.act').innerHTML = `<button class="ib lg" data-a="lang">${t('lang')}</button><h1>${t('brand')}</h1><p>${t('gateP')}</p>
    <button class="btn" data-a="client">${t('asClient')}</button><button class="lnk" data-a="gstaff">${t('staff')}</button>
-   <form hidden><label class="fld">${t('pass')}<input type="password" name="p" autocomplete="current-password" required></label><button class="btn">${t('enter')}</button><p class="er" role="alert"></p></form></div>`;
+   <form hidden><label class="fld">${t('pass')}<input type="password" name="p" autocomplete="current-password" required></label><button class="btn">${t('enter')}</button><p class="er" role="alert"></p></form>`;
   G.querySelector('form').onsubmit = e => { e.preventDefault(); tryLogin(e.target, G.querySelector('.er')).then(ok => { if (!ok) return; ungate(); toast(t(store.canWrite ? 'hiStaff' : 'keyNeed')); }); };
 }
-function ungate() {
-  under.forEach(e => { e.inert = false; }); document.body.classList.remove('gated'); G.classList.add('out'); setTimeout(() => { if (G.classList.contains('out')) { G.hidden = true; G.innerHTML = ''; } }, 700);
-  if (!current && !busy) scene.fly({ x: 1262, y: 800, z: 1 }, 1700, { ease: e => 1 - (1 - e) ** 3 });
+// the aerial only starts running here: nothing heavy plays behind the entry screen
+async function ungate() {
+  if (entered) return; entered = true;
+  await Promise.race([loaded, new Promise(r => setTimeout(r, 2500))]);
+  under.forEach(e => { e.inert = false; }); document.body.classList.remove('gated');
+  const home = !current && !busy; if (home) { document.body.classList.add('arriving'); scene.cam.z = 1.16; scene.start(true); }
+  await new Promise(r => { setTimeout(r, 250); requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(r))); }); // first frames are drawn before the fade
+  G.classList.add('out', 'set'); setTimeout(() => { if (entered) G.hidden = true; }, 850);
+  if (home && !current && !busy) await scene.fly(HOME, 1900, { ease: e => 1 - (1 - e) ** 3 });
+  document.body.classList.remove('arriving');
+  if (home) scene.play(); // the traffic clip joins once the move has finished
 }
-setLang(lang); if (!store.role) { gate(); G.classList.add('wait'); } renderUI(); renderMain(); paint(); scene.size(); route();
-const t0 = performance.now(), intro = $('#intro'), opened = () => {
-  if (intro.classList.contains('out') || intro.classList.contains('move')) return;
-  if (!G.hidden && !intro.classList.contains('move')) { // the logo settles into the entry screen
-    const im = intro.firstElementChild, a = im.getBoundingClientRect(), b = G.querySelector('img').getBoundingClientRect(); intro.classList.add('move');
-    const fx = im.animate([{ transform: 'none' }, { transform: `translate(${b.x + b.width / 2 - a.x - a.width / 2}px,${b.y + b.height / 2 - a.y - a.height / 2}px) scale(${b.width / a.width})` }], { duration: matchMedia('(prefers-reduced-motion:reduce)').matches ? 1 : 900, easing: 'cubic-bezier(.6,0,.2,1)', fill: 'forwards' });
-    setTimeout(() => { G.classList.add('show'); G.classList.remove('wait'); }, 350);
-    fx.onfinish = () => { intro.hidden = true; };
-  } else if (G.hidden) { intro.classList.add('out'); setTimeout(() => { intro.hidden = true; }, 800); }
-  if (!current && !busy) { scene.cam.z = 1.22; scene.start(); if (store.role) scene.fly({ x: 1262, y: 800, z: 1 }, 1700, { ease: e => 1 - (1 - e) ** 3 }); }
-};
-intro.onclick = opened; setTimeout(opened, 4500);
-scene.load().catch(e => console.warn(e)).finally(() => { if (!current) scene.start(); setTimeout(opened, Math.max(0, 2100 - (performance.now() - t0))); });
+const loaded = scene.load().catch(e => console.warn(e)).then(() => scene.size());
+setLang(lang); if (!store.role) { gate(); setTimeout(() => G.classList.add('set'), 2400); } renderUI(); renderMain(); paint(); scene.size(); route();
+if (store.role) setTimeout(ungate, 1700);
 store.init().catch(e => { console.error(e); toast(t('loadErr')); });
