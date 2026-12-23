@@ -41,6 +41,7 @@ const S = {
   staff: ['دخول الموظفين', 'Staff sign in'], pass: ['كلمة المرور', 'Password'], enter: ['دخول', 'Sign in'], bad: ['كلمة المرور غير صحيحة.', 'Wrong password.'],
   staffOn: ['وضع الموظف', 'Staff mode'], manage: ['إدارة حالات الفلل', 'Manage villa statuses'], out: ['خروج', 'Sign out'],
   gateP: ['استعرض الفلل من السماء، وشوف مساحات ومخططات كل فيلا.', 'Explore the villas from the sky, with the areas and plans of each one.'], asClient: ['الدخول كعميل', 'Enter as a client'],
+  toStaff: ['موظف', 'Staff'], toClient: ['عميل', 'Client'], toStaffL: ['الدخول كموظف', 'Sign in as staff'], toClientL: ['العرض كعميل', 'View as a client'], asClientOn: ['أنت الآن تشوف المنصة كعميل.', 'You are now viewing as a client.'],
   hiStaff: ['أهلًا، افتح أي فيلا لحجزها أو تغيير حالتها.', 'Welcome. Open any villa to reserve it or change its status.'],
   doRes: ['احجز الفيلا', 'Reserve villa'], doSold: ['سجّلها مباعة', 'Mark as sold'], doFree: ['ألغِ الحجز', 'Cancel reservation'], doAvail: ['رجّعها متاحة', 'Make available'],
   changed: ['موظف ثاني غيّر حالة هذي الفيلا قبلك. راجع الحالة الجديدة.', 'A colleague changed this villa first. Check its new status.'],

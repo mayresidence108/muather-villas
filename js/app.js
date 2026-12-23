@@ -1,8 +1,8 @@
-import { CONFIG } from './config.js?v=20261223b';
-import { FLOORS, VILLAS } from './data.js?v=20261223b';
-import * as store from './store.js?v=20261223b';
-import { createScene, W, H } from './scene.js?v=20261223b';
-import { t, L, lang, setLang, FEATURES, PLACES, GALLERY, FACADE } from './i18n.js?v=20261223b';
+import { CONFIG } from './config.js?v=20261223c';
+import { FLOORS, VILLAS } from './data.js?v=20261223c';
+import * as store from './store.js?v=20261223c';
+import { createScene, W, H } from './scene.js?v=20261223c';
+import { t, L, lang, setLang, FEATURES, PLACES, GALLERY, FACADE } from './i18n.js?v=20261223c';
 
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
@@ -13,6 +13,7 @@ const I = {
   moon: '<svg class="i" viewBox="0 0 24 24"><path d="M19 14.5A8 8 0 0 1 9.500 5 8 8 0 1 0 19 14.500z"/></svg>',
   sun: '<svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="13" r="4"/><path d="M12 5V3M4.500 7.500 6 9M19.500 7.500 18 9M2 13h2M20 13h2M5 20h14"/></svg>',
   plus: '<svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>', minus: '<svg class="i" viewBox="0 0 24 24"><path d="M5 12h14"/></svg>',
+  user: '<svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4.500 20c.8-4 3.800-6 7.500-6s6.700 2 7.500 6"/></svg>',
   x: '<svg class="i" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg>', up: '<svg class="i" viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></svg>',
 };
 const saved = (k, d) => { try { return new Set(JSON.parse(localStorage.getItem(k)) || d); } catch { return new Set(d); } };
@@ -88,12 +89,13 @@ new IntersectionObserver(([e]) => { if (!current) e.isIntersecting ? scene.start
 const seg = (k, opts, dots) => `<div class="seg" role="group" aria-label="${t(k)}">${opts.map(o => `<button data-f="${k}" data-v="${o}" aria-pressed="${F[k] === o}">${dots && o !== 'all' ? `<span class="dot" style="--c:var(--${o})"></span>` : ''}${o === 'One' ? t('One').split(',')[0] : t(o)}</button>`).join('')}</div>`;
 const filters = () => seg('type', ['all', 'One', 'Two']) + '<span class="sep"></span>' + seg('status', ['all', 'available', 'reserved', 'sold'], true);
 const tgl = (id, big) => `<button class="${big ? 'ib' : 'tg'}" data-fav="${id}" aria-pressed="${fav.has(id)}" aria-label="${t(fav.has(id) ? 'rmFav' : 'addFav')}">${I.heart}</button><button class="${big ? 'ib' : 'tg'}" data-cmp="${id}" aria-pressed="${cmp.has(id)}" aria-label="${t(cmp.has(id) ? 'rmCmp' : 'addCmp')}">${I.cmp}</button>`;
+const swap = () => { const k = store.isStaff() ? 'toClient' : 'toStaff'; return `<button class="ib sw" data-a="swap" aria-label="${t(k + 'L')}" title="${t(k + 'L')}">${I.user}<span>${t(k)}</span></button>`; };
 function renderUI() {
   const n = VILLAS.filter(match).length;
   $('#ui').innerHTML = `<header class="top"><img src="assets/img/may_logo_108_white.png" alt="${t('sub')} 108">
     <a href="#villas">${t('nav_villas')}</a><a href="#sizes">${t('nav_sizes')}</a><a href="#features">${t('nav_features')}</a><a href="#location">${t('nav_loc')}</a><a href="#contact">${t('nav_contact')}</a>
     <button class="ib" data-a="favs" aria-label="${t('fav')}">${I.heart}<span class="num">${fav.size}</span></button>
-    <button class="ib lg" data-a="lang"><b>${t('lang')}</b></button></header>
+    ${swap()}<button class="ib lg" data-a="lang"><b>${t('lang')}</b></button></header>
    <div class="hero"><h1>${t('pick')}</h1><p>${t(touch.matches ? 'pickTouch' : 'pickHint')}</p></div>
    <div class="filter glass">${filters()}<span class="sep"></span><span class="count"><span class="num">${n}</span> ${t('villasN')}</span></div>
    <div class="tools glass"><button data-a="night" aria-label="${t(scene.night ? 'day' : 'night')}" title="${t(scene.night ? 'day' : 'night')}">${scene.night ? I.sun : I.moon}</button><button data-a="zin" aria-label="${t('zin')}">${I.plus}</button><button data-a="zout" aria-label="${t('zout')}">${I.minus}</button></div>`;
@@ -144,7 +146,7 @@ function renderVilla(id, dive) {
   const v = U(id), o = CONFIG.official[v.t], n1 = x => `<span class="num">${x.toFixed(1)}</span> ${t('m2')}`, clip = dive && CONFIG.diveVideo[v.t];
   V.className = 'villa' + (dive ? ' dive' : ''); V.hidden = false; V.scrollTop = 0; V.setAttribute('aria-label', `${t('villa')} ${id}`);
   V.innerHTML = `<div class="vh"><img src="${im(FACADE[v.t])}" alt="${t(v.t)}">${clip ? `<video src="${clip}" autoplay muted playsinline></video>` : ''}
-    <div class="vtop"><button class="ib" data-a="back">${I.up}<span>${t('back')}</span></button><span id="vtg" style="display:flex;gap:6px">${tgl(id, true)}</span></div>
+    <div class="vtop"><button class="ib" data-a="back">${I.up}<span>${t('back')}</span></button><span id="vsw">${swap()}</span><span id="vtg" style="display:flex;gap:6px">${tgl(id, true)}</span></div>
     <div class="vt"><div><h1>${t('villa')} <span>${id}</span></h1><div id="vfacts">${facts(id)}</div></div><div class="acts" id="vcta">${cta(id)}</div></div></div>
    <section class="s intro"><p>${t('d_' + v.t)}</p><dl>${o.land ? `<dt>${t('land')}</dt><dd>${n1(o.land)}</dd>` : ''}${o.built ? `<dt>${t('built')}</dt><dd>${n1(o.built)}</dd>` : ''}
      <dt>${t('netAll')}</dt><dd>${n1(net(v.t))}</dd><dt>${t('floorIn')}</dt><dd>${n1(net(v.t, false))}</dd><dt>${t('floorOut')}</dt><dd>${n1(net(v.t, true))}</dd><dt>${t('bedrooms')}</dt><dd class="num">5</dd>${v.t === 'Two' ? `<dt>${t('elev')}</dt><dd>${t('yes')}</dd>` : ''}</dl></section>
@@ -211,7 +213,7 @@ function cmpDlg() {
 }
 function loginDlg() {
   dialog(t('staff'), `<form><label class="fld">${t('pass')}<input type="password" name="p" autocomplete="current-password" required></label><p class="er" role="alert"></p><button class="btn" style="width:100%">${t('enter')}</button></form>`);
-  D.querySelector('form').onsubmit = e => { e.preventDefault(); tryLogin(e.target, D.querySelector('.er')).then(ok => ok && (store.canWrite ? adminDlg() : keyDlg())); };
+  D.querySelector('form').onsubmit = e => { e.preventDefault(); tryLogin(e.target, D.querySelector('.er')).then(ok => { if (!ok) return; if (!store.canWrite) return keyDlg(); D.close(); toast(t('hiStaff')); }); };
 }
 async function tryLogin(form, er) {
   const b = form.querySelector('.btn'); b.disabled = true; er.textContent = '';
@@ -257,7 +259,7 @@ D.addEventListener('change', e => { const tr = e.target.closest('tr[data-id]'); 
 async function plan(mode) {
   toast(t('preparing')); const v = U(current);
   try {
-    const { sheets, pdf } = await import('./sheet.js?v=20261223b'), cs = await sheets(v);
+    const { sheets, pdf } = await import('./sheet.js?v=20261223c'), cs = await sheets(v);
     if (mode === 'pdf') { const a = document.createElement('a'); a.href = URL.createObjectURL(await pdf(cs)); a.download = `AlMuather-Villa-${v.id}.pdf`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); }
     else { const P = $('#print'); P.innerHTML = cs.map(c => `<img src="${c.toDataURL('image/jpeg', .9)}">`).join(''); await Promise.all([...P.children].map(i => i.decode())); document.body.classList.add('printing'); addEventListener('afterprint', () => { document.body.classList.remove('printing'); P.innerHTML = ''; }, { once: true }); print(); }
   } catch (e) { console.error(e); toast(t('err')); }
@@ -272,6 +274,7 @@ const A = {
   night: () => { scene.setNight(!scene.night); renderUI(); }, zin: () => zoom(1.4), zout: () => zoom(1 / 1.4),
   reset: () => { F.type = F.status = 'all'; sync(); }, cmpclear: () => { cmp.clear(); keep('muather-cmp', cmp); refreshToggles(); },
   cmpfav: () => { cmp.clear(); [...fav].slice(0, 3).forEach(i => cmp.add(i)); keep('muather-cmp', cmp); refreshToggles(); cmpDlg(); },
+  swap: () => { if (!store.isStaff()) return loginDlg(); store.setRole('client'); toast(t('asClientOn')); },
   staff: () => store.isStaff() ? adminDlg() : loginDlg(), key: () => keyDlg(), nokey: () => { store.forgetKey(); D.close(); toast(t('keyGone')); },
   out: () => { store.setRole(null); if (D.open) D.close(); scrollTo({ top: 0, behavior: 'instant' }); gate(); }, client: () => { store.setRole('client'); ungate(); }, gstaff: () => { G.classList.add('pw'); G.querySelector('form').hidden = false; G.querySelector('[name=p]').focus(); },
 };
@@ -292,7 +295,7 @@ setTimeout(() => $('#ui').classList.remove('first'), 2500);
 function sync() { renderUI(); renderList(); paint(); }
 store.onChange(() => {
   sync(); renderBar();
-  if (current && $('#vfacts')) { $('#vfacts').innerHTML = facts(current); $('#vcta').innerHTML = $('#vcta2').innerHTML = cta(current); }
+  if (current && $('#vfacts')) { $('#vfacts').innerHTML = facts(current); $('#vcta').innerHTML = $('#vcta2').innerHTML = cta(current); $('#vsw').innerHTML = swap(); }
   syncAdmin();
   if (hot) { const h = hot; hot = null; light(h); }
 });
