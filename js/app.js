@@ -1,8 +1,8 @@
-import { CONFIG } from './config.js?v=20261223c';
-import { FLOORS, VILLAS } from './data.js?v=20261223c';
-import * as store from './store.js?v=20261223c';
-import { createScene, W, H } from './scene.js?v=20261223c';
-import { t, L, lang, setLang, FEATURES, PLACES, GALLERY, FACADE } from './i18n.js?v=20261223c';
+import { CONFIG } from './config.js?v=20261224a';
+import { FLOORS, VILLAS } from './data.js?v=20261224a';
+import * as store from './store.js?v=20261224a';
+import { createScene, W, H } from './scene.js?v=20261224a';
+import { t, L, lang, setLang, FEATURES, PLACES, GALLERY, FACADE } from './i18n.js?v=20261224a';
 
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
@@ -116,10 +116,10 @@ function renderMain() {
    <section class="s" id="villas" style="padding-top:0"><div id="vl"></div></section>
    <section class="s sizes" id="sizes"><h2 class="rv">${t('sizes')}</h2><p class="rv">${t('sizesP')}</p><div class="two">${['One', 'Two'].map(sizeCard).join('')}</div><p class="note">${t('netNote')}</p></section>
    <section class="s feat" id="features"><h2 class="rv">${t('features')}</h2><div class="rail" tabindex="0">${FEATURES.map(f => `<article><div class="im"><img src="${im(f.img)}" alt="" loading="lazy"></div><h3>${L(f)[0]}</h3><p>${L(f)[1]}</p></article>`).join('')}</div></section>
-   <section class="s loc" id="location"><figure class="rv"><img src="assets/img/map.jpg" alt="${t('locate')}: ${t('addr')}" loading="lazy"></figure>
+   <section class="s loc" id="location"><figure class="rv"><img src="assets/img/map_v2.jpg" alt="${t('locate')}: ${t('addr')}" loading="lazy"></figure>
     <div class="rv"><h2>${t('locate')}</h2><p style="margin-top:14px">${t('locateT')}</p><div class="cats">${PLACES.map(c => `<div><h3>${L(c)}</h3>${c.items.length ? `<ul>${c.items.map(i => `<li>${i[lang === 'ar' ? 0 : 1]}</li>`).join('')}</ul>` : `<p>${t('soon')}</p>`}</div>`).join('')}</div></div></section>
    <section class="s end" id="contact"><div><h2>${t('contact')}</h2><p>${t('contactT')}</p><div class="acts"><a class="btn" href="${wa()}" target="_blank" rel="noopener">${t('wa')}</a><a class="btn g" href="tel:+${CONFIG.whatsapp}"><span class="num" dir="ltr">${CONFIG.phone}</span></a></div></div>
-    <img src="assets/img/may_logo_108_white.png" alt="${t('sub')}"><div class="ft"><span>${t('addr')}</span><span>${t('num')}</span><button data-a="staff">${t('staff')}</button></div></section>`;
+    <img src="assets/img/may_logo_108_gold.png" alt="${t('sub')}"><div class="ft"><span>${t('addr')}</span><span>${t('num')}</span><button data-a="staff">${t('staff')}</button></div></section>`;
   renderList(); reveal();
 }
 const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }), { rootMargin: '0px 0px -8% 0px' });
@@ -259,7 +259,7 @@ D.addEventListener('change', e => { const tr = e.target.closest('tr[data-id]'); 
 async function plan(mode) {
   toast(t('preparing')); const v = U(current);
   try {
-    const { sheets, pdf } = await import('./sheet.js?v=20261223c'), cs = await sheets(v);
+    const { sheets, pdf } = await import('./sheet.js?v=20261224a'), cs = await sheets(v);
     if (mode === 'pdf') { const a = document.createElement('a'); a.href = URL.createObjectURL(await pdf(cs)); a.download = `AlMuather-Villa-${v.id}.pdf`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); }
     else { const P = $('#print'); P.innerHTML = cs.map(c => `<img src="${c.toDataURL('image/jpeg', .9)}">`).join(''); await Promise.all([...P.children].map(i => i.decode())); document.body.classList.add('printing'); addEventListener('afterprint', () => { document.body.classList.remove('printing'); P.innerHTML = ''; }, { once: true }); print(); }
   } catch (e) { console.error(e); toast(t('err')); }
@@ -276,7 +276,7 @@ const A = {
   cmpfav: () => { cmp.clear(); [...fav].slice(0, 3).forEach(i => cmp.add(i)); keep('muather-cmp', cmp); refreshToggles(); cmpDlg(); },
   swap: () => { if (!store.isStaff()) return loginDlg(); store.setRole('client'); toast(t('asClientOn')); },
   staff: () => store.isStaff() ? adminDlg() : loginDlg(), key: () => keyDlg(), nokey: () => { store.forgetKey(); D.close(); toast(t('keyGone')); },
-  out: () => { store.setRole(null); if (D.open) D.close(); scrollTo({ top: 0, behavior: 'instant' }); gate(); }, client: () => { store.setRole('client'); ungate(); }, gstaff: () => { G.classList.add('pw'); G.querySelector('form').hidden = false; G.querySelector('[name=p]').focus(); },
+  out: () => { store.setRole(null); if (D.open) D.close(); scrollTo({ top: 0, behavior: 'instant' }); gate(); }, client: () => { store.setRole('client'); if (!current) scrollTo({ top: 0, behavior: 'instant' }); ungate(); }, gstaff: () => { G.classList.add('pw'); G.querySelector('form').hidden = false; G.querySelector('[name=p]').focus(); },
 };
 document.addEventListener('click', async e => {
   const b = e.target.closest('button,a[data-open]'); if (!b) return; const d = b.dataset;
@@ -304,7 +304,7 @@ store.onChange(() => {
 const G = $('#gate'), under = [$('#app'), V, $('#bar')];
 function gate() {
   document.body.classList.add('gated'); under.forEach(e => { e.inert = true; }); G.hidden = false; G.className = '';
-  G.innerHTML = `<button class="ib lg" data-a="lang">${t('lang')}</button><div><img src="assets/img/may_logo_108_white.png" alt="${t('sub')} 108"><h1>${t('brand')}</h1><p>${t('gateP')}</p>
+  G.innerHTML = `<button class="ib lg" data-a="lang">${t('lang')}</button><div><img src="assets/img/may_logo_108_gold.png" alt="${t('sub')} 108"><h1>${t('brand')}</h1><p>${t('gateP')}</p>
    <button class="btn" data-a="client">${t('asClient')}</button><button class="lnk" data-a="gstaff">${t('staff')}</button>
    <form hidden><label class="fld">${t('pass')}<input type="password" name="p" autocomplete="current-password" required></label><button class="btn">${t('enter')}</button><p class="er" role="alert"></p></form></div>`;
   G.querySelector('form').onsubmit = e => { e.preventDefault(); tryLogin(e.target, G.querySelector('.er')).then(ok => { if (!ok) return; ungate(); toast(t(store.canWrite ? 'hiStaff' : 'keyNeed')); }); };
@@ -313,12 +313,17 @@ function ungate() {
   under.forEach(e => { e.inert = false; }); document.body.classList.remove('gated'); G.classList.add('out'); setTimeout(() => { if (G.classList.contains('out')) { G.hidden = true; G.innerHTML = ''; } }, 700);
   if (!current && !busy) scene.fly({ x: 1262, y: 800, z: 1 }, 1700, { ease: e => 1 - (1 - e) ** 3 });
 }
-setLang(lang); if (!store.role) gate(); renderUI(); renderMain(); paint(); scene.size(); route();
+setLang(lang); if (!store.role) { gate(); G.classList.add('wait'); } renderUI(); renderMain(); paint(); scene.size(); route();
 const t0 = performance.now(), intro = $('#intro'), opened = () => {
-  if (intro.classList.contains('out')) return;
-  intro.classList.add('out'); setTimeout(() => { intro.hidden = true; }, 800);
+  if (intro.classList.contains('out') || intro.classList.contains('move')) return;
+  if (!G.hidden && !intro.classList.contains('move')) { // the logo settles into the entry screen
+    const im = intro.firstElementChild, a = im.getBoundingClientRect(), b = G.querySelector('img').getBoundingClientRect(); intro.classList.add('move');
+    const fx = im.animate([{ transform: 'none' }, { transform: `translate(${b.x + b.width / 2 - a.x - a.width / 2}px,${b.y + b.height / 2 - a.y - a.height / 2}px) scale(${b.width / a.width})` }], { duration: matchMedia('(prefers-reduced-motion:reduce)').matches ? 1 : 900, easing: 'cubic-bezier(.6,0,.2,1)', fill: 'forwards' });
+    setTimeout(() => { G.classList.add('show'); G.classList.remove('wait'); }, 350);
+    fx.onfinish = () => { intro.hidden = true; };
+  } else if (G.hidden) { intro.classList.add('out'); setTimeout(() => { intro.hidden = true; }, 800); }
   if (!current && !busy) { scene.cam.z = 1.22; scene.start(); if (store.role) scene.fly({ x: 1262, y: 800, z: 1 }, 1700, { ease: e => 1 - (1 - e) ** 3 }); }
 };
 intro.onclick = opened; setTimeout(opened, 4500);
-scene.load().catch(e => console.warn(e)).finally(() => { if (!current) scene.start(); setTimeout(opened, Math.max(0, 1500 - (performance.now() - t0))); });
+scene.load().catch(e => console.warn(e)).finally(() => { if (!current) scene.start(); setTimeout(opened, Math.max(0, 2100 - (performance.now() - t0))); });
 store.init().catch(e => { console.error(e); toast(t('loadErr')); });

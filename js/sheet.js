@@ -1,36 +1,36 @@
 // A4 plan sheets on canvas, then a small hand-built PDF or the print dialog.
-import { CONFIG } from './config.js?v=20261223c';
-import { FLOORS } from './data.js?v=20261223c';
-import { t, L, lang } from './i18n.js?v=20261223c';
+import { CONFIG } from './config.js?v=20261224a';
+import { FLOORS } from './data.js?v=20261224a';
+import { t, L, lang } from './i18n.js?v=20261224a';
 const PW = 1488, PH = 2105; // A4 at 180 dpi
 const load = src => new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = src; });
 
 async function page(v, i) {
   const f = FLOORS[v.t][i], ar = lang === 'ar', c = document.createElement('canvas'); c.width = PW; c.height = PH;
-  const x = c.getContext('2d'), [plan, logo] = await Promise.all([load(f.img), load('assets/img/may_logo_108_white.png')]);
+  const x = c.getContext('2d'), [plan, logo] = await Promise.all([load(f.img), load('assets/img/may_logo_108_gold.png')]);
   const font = (px, w = 400) => x.font = ar ? `${w} ${px}px "ITF Waha"` : `${w} ${px * 1.12}px "Cormorant Garamond"`;
   const M = 90, start = ar ? PW - M : M, end = ar ? M : PW - M, A = ar ? 'right' : 'left', Z = ar ? 'left' : 'right';
   const txt = (s, px, X, Y, col, al, w) => { font(px, w); x.fillStyle = col; x.textAlign = al; x.fillText(s, X, Y); };
   x.direction = ar ? 'rtl' : 'ltr';
-  x.fillStyle = '#fff'; x.fillRect(0, 0, PW, PH);
-  x.fillStyle = '#141a26'; x.fillRect(0, 0, PW, 250);
+  x.fillStyle = '#f6f2e7'; x.fillRect(0, 0, PW, PH);
+  x.fillStyle = '#3f1521'; x.fillRect(0, 0, PW, 250);
   const lh = 170, lw = lh * logo.width / logo.height; x.drawImage(logo, ar ? M - 10 : PW - M - lw + 10, 40, lw, lh);
   txt(`${t('villa')} ${v.id}`, 62, start, 120, '#fff', A, 500);
-  txt(`${t(v.t)}، ${L(f)}`.replace('،', ar ? '،' : ','), 32, start, 178, '#d9c4ae', A);
+  txt(`${t(v.t)}، ${L(f)}`.replace('،', ar ? '،' : ','), 32, start, 178, '#dcbd78', A);
   // plan and table side by side
   const top = 320, ph = 1440, s = Math.min(760 / plan.width, ph / plan.height), w = plan.width * s, h = plan.height * s;
-  const px = ar ? M : PW - M - w; x.drawImage(plan, px, top, w, h);
+  const px = ar ? M : PW - M - w; x.globalCompositeOperation = 'multiply'; x.drawImage(plan, px, top, w, h); x.globalCompositeOperation = 'source-over';
   const tx = start, tz = ar ? px + w + 60 : px - 60; let y = top + 30;
-  txt(t('space'), 26, tx, y, '#8e6748', A, 500); txt(`${t('area')} (${t('m2')})`, 26, tz, y, '#8e6748', Z, 500); y += 24;
-  const line = (col = '#ddd6cd') => { x.strokeStyle = col; x.lineWidth = 2; x.beginPath(); x.moveTo(tx, y); x.lineTo(tz, y); x.stroke(); }; line('#8e6748');
-  f.rooms.forEach((r, k) => { y += 52; txt(`${k + 1}`, 24, tx, y, '#8e6748', A); txt(L(r), 26, tx + (ar ? -52 : 52), y, '#2b2826', A); txt(r.m.toFixed(1), 26, tz, y, '#2b2826', Z); y += 18; line(); });
+  txt(t('space'), 26, tx, y, '#977424', A, 500); txt(`${t('area')} (${t('m2')})`, 26, tz, y, '#977424', Z, 500); y += 24;
+  const line = (col = '#ddd2ba') => { x.strokeStyle = col; x.lineWidth = 2; x.beginPath(); x.moveTo(tx, y); x.lineTo(tz, y); x.stroke(); }; line('#977424');
+  f.rooms.forEach((r, k) => { y += 52; txt(`${k + 1}`, 24, tx, y, '#977424', A); txt(L(r), 26, tx + (ar ? -52 : 52), y, '#34131d', A); txt(r.m.toFixed(1), 26, tz, y, '#34131d', Z); y += 18; line(); });
   const sum = o => f.rooms.filter(r => r.out === o).reduce((a, r) => a + r.m, 0);
-  for (const [k, o] of [['floorIn', false], ['floorOut', true]]) if (sum(o)) { y += 56; txt(t(k), 26, tx, y, '#2b2826', A, 500); txt(sum(o).toFixed(1), 28, tz, y, '#2b2826', Z, 500); }
-  y += 90; txt(t('netAll'), 26, tx, y, '#8e6748', A, 500); y += 52; txt(`${FLOORS[v.t].flatMap(f => f.rooms).reduce((a, r) => a + r.m, 0).toFixed(1)} ${t('m2')}`, 38, tx, y, '#141a26', A, 500);
-  x.strokeStyle = '#8e6748'; x.beginPath(); x.moveTo(M, PH - 190); x.lineTo(PW - M, PH - 190); x.stroke();
-  txt(t('addr'), 26, start, PH - 135, '#2b2826', A); x.direction = 'ltr'; txt(CONFIG.phone, 28, end, PH - 135, '#2b2826', Z, 500); x.direction = ar ? 'rtl' : 'ltr';
-  txt(`${t('netNote')} ${t('illus')}`, 22, start, PH - 88, '#77706a', A);
-  x.direction = 'ltr'; txt(`${i + 1} / 4`, 22, end, PH - 88, '#77706a', Z);
+  for (const [k, o] of [['floorIn', false], ['floorOut', true]]) if (sum(o)) { y += 56; txt(t(k), 26, tx, y, '#34131d', A, 500); txt(sum(o).toFixed(1), 28, tz, y, '#34131d', Z, 500); }
+  y += 90; txt(t('netAll'), 26, tx, y, '#977424', A, 500); y += 52; txt(`${FLOORS[v.t].flatMap(f => f.rooms).reduce((a, r) => a + r.m, 0).toFixed(1)} ${t('m2')}`, 38, tx, y, '#3f1521', A, 500);
+  x.strokeStyle = '#977424'; x.beginPath(); x.moveTo(M, PH - 190); x.lineTo(PW - M, PH - 190); x.stroke();
+  txt(t('addr'), 26, start, PH - 135, '#34131d', A); x.direction = 'ltr'; txt(CONFIG.phone, 28, end, PH - 135, '#34131d', Z, 500); x.direction = ar ? 'rtl' : 'ltr';
+  txt(`${t('netNote')} ${t('illus')}`, 22, start, PH - 88, '#6f555c', A);
+  x.direction = 'ltr'; txt(`${i + 1} / 4`, 22, end, PH - 88, '#6f555c', Z);
   return c;
 }
 export async function sheets(v) {

@@ -1,7 +1,7 @@
 // Villa statuses. Everyone reads status.json from the site; staff write it through the GitHub API
 // with an edit key that is limited to this one repository and stays on their device.
-import { CONFIG } from './config.js?v=20261223c';
-import { VILLAS } from './data.js?v=20261223c';
+import { CONFIG } from './config.js?v=20261224a';
+import { VILLAS } from './data.js?v=20261224a';
 
 export const STATES = ['available', 'reserved', 'sold'];
 export const units = new Map(VILLAS.map(v => [v.id, { ...v, status: 'available' }]));
