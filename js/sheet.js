@@ -1,7 +1,7 @@
 // A4 plan sheets on canvas, then a small hand-built PDF or the print dialog.
-import { CONFIG } from './config.js?v=20261224e';
-import { FLOORS } from './data.js?v=20261224e';
-import { t, L, lang } from './i18n.js?v=20261224e';
+import { CONFIG } from './config.js?v=20261224f';
+import { FLOORS } from './data.js?v=20261224f';
+import { t, L, lang } from './i18n.js?v=20261224f';
 const PW = 1488, PH = 2105; // A4 at 180 dpi
 const load = src => new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = src; });
 
@@ -19,7 +19,7 @@ async function page(v, i) {
   txt(`${t(v.t)}، ${L(f)}`.replace('،', ar ? '،' : ','), 32, start, 178, '#dcbd78', A);
   // plan and table side by side
   const top = 320, ph = 1440, s = Math.min(760 / plan.width, ph / plan.height), w = plan.width * s, h = plan.height * s;
-  const px = ar ? M : PW - M - w; x.globalCompositeOperation = 'multiply'; x.drawImage(plan, px, top, w, h); x.globalCompositeOperation = 'source-over';
+  const px = ar ? M : PW - M - w; x.drawImage(plan, px, top, w, h);
   const tx = start, tz = ar ? px + w + 60 : px - 60; let y = top + 30;
   txt(t('space'), 26, tx, y, '#977424', A, 500); txt(`${t('area')} (${t('m2')})`, 26, tz, y, '#977424', Z, 500); y += 24;
   const line = (col = '#ddd2ba') => { x.strokeStyle = col; x.lineWidth = 2; x.beginPath(); x.moveTo(tx, y); x.lineTo(tz, y); x.stroke(); }; line('#977424');

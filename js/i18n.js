@@ -6,7 +6,7 @@ const S = {
   nav_villas: ['الفلل', 'Villas'], nav_sizes: ['المساحات', 'Areas'], nav_features: ['المميزات', 'Features'], nav_loc: ['الموقع', 'Location'], nav_contact: ['تواصل', 'Contact'],
   fav: ['المفضلة', 'Favourites'], cmp: ['المقارنة', 'Compare'], lang: ['English', 'العربية'],
   night: ['مشهد الليل', 'Night view'], day: ['مشهد الغروب', 'Sunset view'], zin: ['تقريب', 'Zoom in'], zout: ['إبعاد', 'Zoom out'],
-  type: ['النوع', 'Type'], status: ['الحالة', 'Status'], all: ['الكل', 'All'],
+  filt: ['تصفية', 'Filter'], type: ['النوع', 'Type'], status: ['الحالة', 'Status'], all: ['الكل', 'All'],
   One: ['نموذج 1', 'Type One'], Two: ['نموذج 2', 'Type Two'],
   available: ['متاحة', 'Available'], reserved: ['محجوزة', 'Reserved'], sold: ['مباعة', 'Sold'],
   villa: ['فيلا', 'Villa'], villasN: ['فيلا', 'villas'],

@@ -1,13 +1,14 @@
-import { CONFIG } from './config.js?v=20261224e';
-import { FLOORS, VILLAS } from './data.js?v=20261224e';
-import * as store from './store.js?v=20261224e';
-import { createScene, W, H } from './scene.js?v=20261224e';
-import { t, L, lang, setLang, FEATURES, PLACES, GALLERY, FACADE } from './i18n.js?v=20261224e';
+import { CONFIG } from './config.js?v=20261224f';
+import { FLOORS, VILLAS } from './data.js?v=20261224f';
+import * as store from './store.js?v=20261224f';
+import { createScene, W, H } from './scene.js?v=20261224f';
+import { t, L, lang, setLang, FEATURES, PLACES, GALLERY, FACADE } from './i18n.js?v=20261224f';
 
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const im = n => `assets/img/${n}.jpg`;
 const I = {
+  filt: '<svg class="i" viewBox="0 0 24 24"><path d="M4 7h16M7 12h10M10 17h4"/></svg>',
   heart: '<svg class="i heart" viewBox="0 0 24 24"><path d="M12 20S4 15 4 9a4.2 4.2 0 0 1 8-1.9A4.2 4.2 0 0 1 20 9c0 6-8 11-8 11z"/></svg>',
   cmp: '<svg class="i" viewBox="0 0 24 24"><path d="M12 4v16M4 8h5v11H4zM15 5h5v14h-5z"/></svg>',
   moon: '<svg class="i" viewBox="0 0 24 24"><path d="M19 14.5A8 8 0 0 1 9.500 5 8 8 0 1 0 19 14.500z"/></svg>',
@@ -69,8 +70,9 @@ function light(id) {
   c.innerHTML = `<h3><span>${t('villa')} <span class="num">${id}</span></span>${stat(id)}</h3><div>${t(U(id).t)}</div><div class="p">${area(id)}</div>
    <div class="go"><button class="btn" data-open="${id}">${t('open')}</button><button class="btn g" data-a="unlight">${t('close')}</button></div>`;
 }
+for (const n of ['touchend', 'click']) document.addEventListener(n, () => { if (!current) scene.wake(); }, { passive: true });
 const ptr = new Map(); let moved = 0, pinch = 0;
-stage.addEventListener('pointerdown', e => { if (e.target.closest('#ui > *, .card')) return; ptr.set(e.pointerId, [e.clientX, e.clientY]); if (ptr.size === 1) moved = 0; pinch = 0; });
+stage.addEventListener('pointerdown', e => { if (e.target.closest('#ui > *, .card')) return; if (fOpen) { fOpen = false; renderUI(); } ptr.set(e.pointerId, [e.clientX, e.clientY]); if (ptr.size === 1) moved = 0; pinch = 0; });
 addEventListener('pointermove', e => {
   const p = ptr.get(e.pointerId), r = stage.getBoundingClientRect();
   if (e.pointerType === 'mouse') scene.pointer(e.clientX / r.width * 2 - 1, e.clientY / r.height * 2 - 1);
@@ -90,6 +92,8 @@ spots.addEventListener('click', e => {
 });
 new IntersectionObserver(([e]) => document.body.classList.toggle('atstage', e.isIntersecting), { rootMargin: '-50% 0px 0px 0px' }).observe(stage);
 let entered = false;
+// a tall phone sees only a slice of the site: open on the corner where both streets, and their traffic, are in view
+const home = () => ({ x: innerWidth / innerHeight < .75 ? 1960 : 1262, y: 800, z: 1 });
 new IntersectionObserver(([e]) => { if (!current && entered) e.isIntersecting ? scene.start() : scene.stop(); }).observe(stage);
 
 /* ---------- home ---------- */
@@ -97,13 +101,16 @@ const seg = (k, opts, dots) => `<div class="seg" role="group" aria-label="${t(k)
 const filters = () => seg('type', ['all', 'One', 'Two']) + '<span class="sep"></span>' + seg('status', ['all', 'available', 'reserved', 'sold'], true);
 const tgl = (id, big) => `<button class="${big ? 'ib' : 'tg'}" data-fav="${id}" aria-pressed="${fav.has(id)}" aria-label="${t(fav.has(id) ? 'rmFav' : 'addFav')}">${I.heart}</button><button class="${big ? 'ib' : 'tg'}" data-cmp="${id}" aria-pressed="${cmp.has(id)}" aria-label="${t(cmp.has(id) ? 'rmCmp' : 'addCmp')}">${I.cmp}</button>`;
 const swap = () => { const k = store.isStaff() ? 'toClient' : 'toStaff'; return `<button class="ib sw" data-a="swap" aria-label="${t(k + 'L')}" title="${t(k + 'L')}">${I.user}<span>${t(k)}</span></button>`; };
+let fOpen = false; // phones: the filters stay folded into one small button
 function renderUI() {
-  const n = VILLAS.filter(match).length;
+  const n = VILLAS.filter(match).length, on = [F.type, F.status].filter(x => x !== 'all').map(t).join('، ');
+  $('#ui').classList.toggle('fopen', fOpen);
   $('#ui').innerHTML = `<header class="top"><img src="assets/img/may_logo_108_white.png" alt="${t('sub')} 108">
     <a href="#villas">${t('nav_villas')}</a><a href="#sizes">${t('nav_sizes')}</a><a href="#features">${t('nav_features')}</a><a href="#location">${t('nav_loc')}</a><a href="#contact">${t('nav_contact')}</a>
     <button class="ib" data-a="favs" aria-label="${t('fav')}">${I.heart}<span class="num">${fav.size}</span></button>
     ${swap()}<button class="ib lg" data-a="lang"><b>${t('lang')}</b></button></header>
    <div class="hero"><h1>${t('pick')}</h1><p>${t(touch.matches ? 'pickTouch' : 'pickHint')}</p></div>
+   <button class="fbtn glass" data-a="filt" aria-expanded="${fOpen}">${fOpen ? I.x : I.filt}<span>${fOpen ? t('close') : on || t('filt')}</span></button>
    <div class="filter glass">${filters()}<span class="sep"></span><span class="count"><span class="num">${n}</span> ${t('villasN')}</span></div>
    <div class="tools glass"><button data-a="night" aria-label="${t(scene.night ? 'day' : 'night')}" title="${t(scene.night ? 'day' : 'night')}">${scene.night ? I.sun : I.moon}</button><button data-a="zin" aria-label="${t('zin')}">${I.plus}</button><button data-a="zout" aria-label="${t('zout')}">${I.minus}</button></div>`;
 }
@@ -191,7 +198,7 @@ async function go(id) { // dive from the air, then route
 }
 async function leave() {
   const id = current; current = null; V.classList.add('out'); document.body.classList.remove('locked'); renderBar(); renderList();
-  if (scrollY < innerHeight) { scene.start(); scene.fly(camBack || { x: 1262, y: 800, z: 1 }, 750).then(() => { stage.classList.remove('diving'); }); } else { Object.assign(scene.cam, camBack || {}); stage.classList.remove('diving'); }
+  if (scrollY < innerHeight) { scene.start(); scene.fly(camBack || home(), 750).then(() => { stage.classList.remove('diving'); }); } else { Object.assign(scene.cam, camBack || {}); stage.classList.remove('diving'); }
   setTimeout(() => { if (!current) { V.hidden = true; V.innerHTML = ''; } }, 320);
   document.querySelector(`#vl [data-open="${id}"]`)?.focus({ preventScroll: true });
 }
@@ -272,7 +279,7 @@ D.addEventListener('change', e => { const tr = e.target.closest('tr[data-id]'); 
 async function plan(mode) {
   toast(t('preparing')); const v = U(current);
   try {
-    const { sheets, pdf } = await import('./sheet.js?v=20261224e'), cs = await sheets(v);
+    const { sheets, pdf } = await import('./sheet.js?v=20261224f'), cs = await sheets(v);
     if (mode === 'pdf') { const a = document.createElement('a'); a.href = URL.createObjectURL(await pdf(cs)); a.download = `AlMuather-Villa-${v.id}.pdf`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); }
     else { const P = $('#print'); P.innerHTML = cs.map(c => `<img src="${c.toDataURL('image/jpeg', .9)}">`).join(''); await Promise.all([...P.children].map(i => i.decode())); document.body.classList.add('printing'); addEventListener('afterprint', () => { document.body.classList.remove('printing'); P.innerHTML = ''; }, { once: true }); print(); }
   } catch (e) { console.error(e); toast(t('err')); }
@@ -284,6 +291,7 @@ function relang() { setLang(lang === 'ar' ? 'en' : 'ar'); if (!G.hidden) gate();
 const A = {
   lang: relang, favs: favDlg, cmp: cmpDlg, unlight: () => light(null), x: () => D.close(), pdf: () => plan('pdf'), print: () => plan('print'),
   back: () => { if (busy) return; history.pushState(null, '', location.pathname + location.search); leave(); },
+  filt: () => { fOpen = !fOpen; renderUI(); },
   night: () => { scene.setNight(!scene.night); renderUI(); }, zin: () => zoom(1.4), zout: () => zoom(1 / 1.4),
   reset: () => { F.type = F.status = 'all'; sync(); }, cmpclear: () => { cmp.clear(); keep('muather-cmp', cmp); refreshToggles(); },
   cmpfav: () => { cmp.clear(); [...fav].slice(0, 3).forEach(i => cmp.add(i)); keep('muather-cmp', cmp); refreshToggles(); cmpDlg(); },
@@ -315,7 +323,7 @@ store.onChange(() => {
 });
 
 /* ---------- entry: client or staff ---------- */
-const G = $('#gate'), under = [$('#app'), V, $('#bar')], HOME = { x: 1262, y: 800, z: 1 };
+const G = $('#gate'), under = [$('#app'), V, $('#bar')];
 let setT;
 function gate() {
   clearTimeout(setT); G.classList.toggle('set', !!G.dataset.on && !G.hidden); G.dataset.on = 1; setT = setTimeout(() => G.classList.add('set'), 3700); // a language change must not replay the opening
@@ -331,12 +339,12 @@ async function ungate() {
   if (entered) return; entered = true;
   await Promise.race([loaded, new Promise(r => setTimeout(r, 2500))]);
   under.forEach(e => { e.inert = false; }); document.body.classList.remove('gated');
-  const home = !current && !busy; if (home) { document.body.classList.add('arriving'); scene.cam.z = 1.5; scene.start(true); }
+  const top = !current && !busy; if (top) { Object.assign(scene.cam, home()); document.body.classList.add('arriving'); scene.cam.z = 1.5; scene.start(true); }
   await new Promise(r => { setTimeout(r, 250); requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(r))); }); // first frames are drawn before the fade
   G.classList.add('out', 'set'); setTimeout(() => { if (entered) G.hidden = true; }, 1150);
-  if (home && !current && !busy) await scene.fly(HOME, 2600, { ease: e => 1 - (1 - e) ** 4 });
+  if (top && !current && !busy) await scene.fly(home(), 2600, { ease: e => 1 - (1 - e) ** 4 });
   document.body.classList.remove('arriving');
-  if (home) scene.play(); // the traffic clip joins once the move has finished
+  if (top) scene.play(); // the traffic clip joins once the move has finished
 }
 const loaded = scene.load().catch(e => console.warn(e)).then(() => scene.size());
 setLang(lang); if (!store.role) { gate(); } renderUI(); renderMain(); paint(); scene.size(); route();

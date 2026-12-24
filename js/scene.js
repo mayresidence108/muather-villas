@@ -1,6 +1,6 @@
 // The living aerial: WebGL2 camera, tree sway, light, traffic, dusk-to-night, dive.
-import { CONFIG } from './config.js?v=20261224e';
-import { VILLAS } from './data.js?v=20261224e';
+import { CONFIG } from './config.js?v=20261224f';
+import { VILLAS } from './data.js?v=20261224f';
 export const W = 2576, H = 1449;
 const RM = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -106,7 +106,7 @@ export function createScene(canvas, still, onView) {
   const gl = canvas.getContext('webgl2', { alpha: false, antialias: false, powerPreference: 'high-performance' });
   const cam = { x: 1262, y: 800, z: 1 };
   let vw = 1, vh = 1, base = 1, blur = 0, nightV = 0, nightT = 0, focus = [W / 2, H / 2];
-  let running = false, raf = 0, last = 0, t = 0, anim = null, mx = 0, my = 0, sx = 0, sy = 0, vidOn = 0, fresh = false, vidReady = false, vid = null, vidTex = null;
+  let running = false, raf = 0, last = 0, t = 0, anim = null, mx = 0, my = 0, sx = 0, sy = 0, vidOn = 0, fresh = false, vidReady = false, vid = null, vidTex = null, hold = false, clipAt = -1, movedAt = -1e9;
   let bg, car, tex = {}, ok = false;
 
   const scaleOf = () => base * cam.z;
@@ -174,9 +174,11 @@ export function createScene(canvas, still, onView) {
     const V = CONFIG.aerialVideo, src = innerWidth < 800 ? V.small : (canvas.width >= 2000 && V.large) || V.medium;
     if (ok && src && !RM) {
       vid = Object.assign(document.createElement('video'), { src, muted: true, loop: true, playsInline: true });
+      vid.setAttribute('muted', ''); vid.setAttribute('playsinline', ''); vid.preload = 'auto'; vid.tabIndex = -1; vid.setAttribute('aria-hidden', 'true');
+      vid.style.cssText = 'position:absolute;left:0;bottom:0;width:2px;height:2px;opacity:.01;pointer-events:none'; canvas.parentElement.prepend(vid); // phones only run a clip that is on the page
       // upload a frame only when the clip has a new one
       if (vid.requestVideoFrameCallback) { const on = () => { fresh = true; vid.requestVideoFrameCallback(on); }; vid.requestVideoFrameCallback(on); }
-      if (running) vid.play().catch(() => {});
+      if (running && !hold) vid.play().catch(() => {});
     }
   }
 
@@ -191,7 +193,9 @@ export function createScene(canvas, still, onView) {
       fresh = false; gl.bindTexture(gl.TEXTURE_2D, vidTex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, vid);
       vidReady = true;
     }
-    if (vidReady) vidOn = Math.min(1, vidOn + dt);
+    // a phone saving power can freeze the clip on its first frame: then the drawn cars drive instead
+    if (vid && vid.currentTime !== clipAt) { if (clipAt >= 0 && !vid.paused) movedAt = now; clipAt = vid.currentTime; }
+    vidOn = Math.max(0, Math.min(1, vidOn + (vidReady && now - movedAt < 1500 ? dt : -dt)));
     gl.viewport(0, 0, canvas.width, canvas.height); gl.disable(gl.BLEND);
     const bind = (u, unit, x) => { gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, x); gl.uniform1i(u, unit); };
     let u = bg.u; gl.useProgram(bg.p);
@@ -242,8 +246,10 @@ export function createScene(canvas, still, onView) {
   addEventListener('resize', size);
   return {
     load, size, fly, cam, get scale() { return scaleOf(); }, get night() { return nightT; },
-    start(hold) { if (!running) { running = true; last = 0; if (!hold) vid?.play().catch(() => {}); raf = requestAnimationFrame(loop); } },
-    play() { if (running) vid?.play().catch(() => {}); },
+    start(wait) { if (!running) { running = true; hold = !!wait; last = 0; if (!hold) vid?.play().catch(() => {}); raf = requestAnimationFrame(loop); } },
+    // call from a tap: that is what lets a phone in power saving run the clip
+    wake() { if (vid?.paused) vid.play().then(() => { if (hold || !running) vid.pause(); }).catch(() => {}); },
+    play() { hold = false; if (running) vid?.play().catch(() => {}); },
     stop() { running = false; cancelAnimationFrame(raf); vid?.pause(); },
     setNight(v) { nightT = v ? 1 : 0; if (!running) { nightV = nightT; draw(0); } },
     pointer(x, y) { mx = x; my = y; },
