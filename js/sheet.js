@@ -1,11 +1,12 @@
 // A4 plan sheets on canvas, then a small hand-built PDF or the print dialog.
-import { CONFIG } from './config.js?v=20261224f';
-import { FLOORS } from './data.js?v=20261224f';
-import { t, L, lang } from './i18n.js?v=20261224f';
+import { CONFIG } from './config.js?v=20261225a';
+import { FLOORS } from './data.js?v=20261225a';
+import { dims } from './dims.js?v=20261225a';
+import { t, L, lang } from './i18n.js?v=20261225a';
 const PW = 1488, PH = 2105; // A4 at 180 dpi
 const load = src => new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = src; });
 
-async function page(v, i) {
+async function page(v, i, dim) {
   const f = FLOORS[v.t][i], ar = lang === 'ar', c = document.createElement('canvas'); c.width = PW; c.height = PH;
   const x = c.getContext('2d'), [plan, logo] = await Promise.all([load(f.img), load('assets/img/may_logo_108_gold.png')]);
   const font = (px, w = 400) => x.font = ar ? `${w} ${px}px "ITF Waha"` : `${w} ${px * 1.12}px "Cormorant Garamond"`;
@@ -20,6 +21,12 @@ async function page(v, i) {
   // plan and table side by side
   const top = 320, ph = 1440, s = Math.min(760 / plan.width, ph / plan.height), w = plan.width * s, h = plan.height * s;
   const px = ar ? M : PW - M - w; x.drawImage(plan, px, top, w, h);
+  if (dim) {
+    const k = h / 1800, d = dims(v, i); x.save(); x.direction = 'ltr'; x.translate(px, top); x.textBaseline = 'middle';
+    for (const [col, lw] of [['#f6f2e7cc', 5], ['#741833', 2]]) { x.strokeStyle = col; x.lineWidth = lw; x.beginPath(); for (const o of d) { x.moveTo(o.x1 * k, o.y1 * k); x.lineTo(o.x2 * k, o.y2 * k); for (const [a, b] of [[o.x1, o.y1], [o.x2, o.y2]]) { x.moveTo((a - (o.h ? 0 : 9)) * k, (b - (o.h ? 9 : 0)) * k); x.lineTo((a + (o.h ? 0 : 9)) * k, (b + (o.h ? 9 : 0)) * k); } } x.stroke(); }
+    for (const o of d) { x.save(); x.translate(o.x * k, o.y * k); if (!o.h) x.rotate(-Math.PI / 2); x.fillStyle = '#f6f2e7'; x.fillRect(-20, -10, 40, 20); txt(o.s, 18, 0, 1, '#741833', 'center', 500); x.restore(); }
+    x.restore();
+  }
   const tx = start, tz = ar ? px + w + 60 : px - 60; let y = top + 30;
   txt(t('space'), 26, tx, y, '#977424', A, 500); txt(`${t('area')} (${t('m2')})`, 26, tz, y, '#977424', Z, 500); y += 24;
   const line = (col = '#ddd2ba') => { x.strokeStyle = col; x.lineWidth = 2; x.beginPath(); x.moveTo(tx, y); x.lineTo(tz, y); x.stroke(); }; line('#977424');
@@ -33,9 +40,9 @@ async function page(v, i) {
   x.direction = 'ltr'; txt(`${i + 1} / 4`, 22, end, PH - 88, '#6f555c', Z);
   return c;
 }
-export async function sheets(v) {
+export async function sheets(v, dim) {
   await Promise.all(['400 20px "ITF Waha"', '500 20px "ITF Waha"', '400 20px "Cormorant Garamond"', '500 20px "Cormorant Garamond"'].map(f => document.fonts.load(f, 'فيلا Villa')));
-  const out = []; for (let i = 0; i < 4; i++) out.push(await page(v, i)); return out;
+  const out = []; for (let i = 0; i < 4; i++) out.push(await page(v, i, dim)); return out;
 }
 export async function pdf(cs) {
   const enc = new TextEncoder(), parts = [], off = []; let n = 0;

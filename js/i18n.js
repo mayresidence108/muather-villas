@@ -20,6 +20,7 @@ const S = {
   soon: ['تُضاف أسماء المساجد القريبة بعد اعتمادها.', 'Nearby mosques will be listed once confirmed.'],
   allV: ['كل الفلل', 'All villas'], none: ['ما فيه فلل تطابق اختيارك.', 'No villas match these filters.'], reset: ['امسح الفلترة', 'Clear filters'],
   levels: ['4 مستويات', '4 levels'], beds: ['5 غرف نوم', '5 bedrooms'], parking: ['موقف خاص', 'Private parking'], roof: ['سطح خاص', 'Private roof'],
+  dimOn: ['إظهار المقاسات', 'Show dimensions'], dimOff: ['إخفاء المقاسات', 'Hide dimensions'], dimNote: ['المقاسات بالمتر من الجدار إلى الجدار، وتقريبية.', 'Metres, wall to wall, approximate.'],
   plans: ['المخططات والمساحات', 'Plans and areas'], space: ['الفراغ', 'Space'], area: ['المساحة', 'Area'], m2: ['م²', 'm²'],
   sizes: ['مساحات النموذجين', 'The two types, by area'], sizesP: ['كل فيلا من أربعة مستويات. هذي مساحة كل مستوى، وتفاصيل الغرف داخل صفحة الفيلا.', 'Every villa has four levels. Here is the area of each one, with room-by-room figures on the villa page.'],
   netS: ['المساحة مع التراسات والسطح', 'Area with terraces and roof'], villasN2: ['عدد الفلل:', 'Villas:'], show_One: ['شوف فلل نموذج 1', 'See the Type One villas'], show_Two: ['شوف فلل نموذج 2', 'See the Type Two villas'],

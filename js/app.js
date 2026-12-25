@@ -1,13 +1,15 @@
-import { CONFIG } from './config.js?v=20261224f';
-import { FLOORS, VILLAS } from './data.js?v=20261224f';
-import * as store from './store.js?v=20261224f';
-import { createScene, W, H } from './scene.js?v=20261224f';
-import { t, L, lang, setLang, FEATURES, PLACES, GALLERY, FACADE } from './i18n.js?v=20261224f';
+import { CONFIG } from './config.js?v=20261225a';
+import { FLOORS, VILLAS } from './data.js?v=20261225a';
+import { dims } from './dims.js?v=20261225a';
+import * as store from './store.js?v=20261225a';
+import { createScene, W, H } from './scene.js?v=20261225a';
+import { t, L, lang, setLang, FEATURES, PLACES, GALLERY, FACADE } from './i18n.js?v=20261225a';
 
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const im = n => `assets/img/${n}.jpg`;
 const I = {
+  dim: '<svg class="i" viewBox="0 0 24 24"><path d="M3 8h18v8H3zM7 8v3M11 8v4M15 8v3M19 8v4"/></svg>',
   filt: '<svg class="i" viewBox="0 0 24 24"><path d="M4 7h16M7 12h10M10 17h4"/></svg>',
   heart: '<svg class="i heart" viewBox="0 0 24 24"><path d="M12 20S4 15 4 9a4.2 4.2 0 0 1 8-1.9A4.2 4.2 0 0 1 20 9c0 6-8 11-8 11z"/></svg>',
   cmp: '<svg class="i" viewBox="0 0 24 24"><path d="M12 4v16M4 8h5v11H4zM15 5h5v14h-5z"/></svg>',
@@ -163,14 +165,19 @@ function renderVilla(id, dive) {
     <div class="vtop"><button class="ib" data-a="back">${I.up}<span>${t('back')}</span></button><span id="vsw">${swap()}</span><span id="vtg" style="display:flex;gap:6px">${tgl(id, true)}</span></div>
     <div class="vt"><div><h1>${t('villa')} <span>${id}</span></h1><div id="vfacts">${facts(id)}</div></div><div class="acts" id="vcta">${cta(id)}</div></div></div>
    <section class="s facts"><dl>${[o.land && ['land', n1(o.land)], o.built && ['built', n1(o.built)], ['fTot', n1(net(v.t))], ['fIn', n1(net(v.t, false))], ['fOut', n1(net(v.t, true))], ['bedrooms', '<span class="num">5</span>'], v.t === 'Two' && ['fLift', t('yes')]].filter(Boolean).map(([k, x]) => `<div><dt>${t(k)}</dt><dd>${x}</dd></div>`).join('')}</dl></section>
-   <section class="s plans" id="plans"><h2>${t('plans')}</h2><div class="stack" role="tablist" aria-label="${t('plans')}">${[3, 2, 1, 0].map(i => `<button role="tab" data-floor="${i}"><b>${L(FLOORS[v.t][i])}</b><small><span class="num">${FLOORS[v.t][i].rooms.reduce((a, r) => a + r.m, 0).toFixed(0)}</span> ${t('m2')}</small></button>`).join('')}</div>
-    <div class="view">${FLOORS[v.t].map((f, i) => `<div class="pl" data-i="${i}" style="--r:${f.ratio}"><img src="${f.img}" alt="${L(f)}">${f.rooms.map((r, k) => `<button class="pin" tabindex="-1" data-r="${k}" style="left:${r.x * 100}%;top:${r.y * 100}%" aria-label="${esc(L(r))}"></button>`).join('')}</div>`).join('')}</div>
+   <section class="s plans" id="plans"><div class="ph"><h2>${t('plans')}</h2><button class="dt" data-a="dims" aria-pressed="${dimOn}">${I.dim}<span>${t(dimOn ? 'dimOff' : 'dimOn')}</span></button><small>${t('dimNote')}</small></div><div class="stack" role="tablist" aria-label="${t('plans')}">${[3, 2, 1, 0].map(i => `<button role="tab" data-floor="${i}"><b>${L(FLOORS[v.t][i])}</b><small><span class="num">${FLOORS[v.t][i].rooms.reduce((a, r) => a + r.m, 0).toFixed(0)}</span> ${t('m2')}</small></button>`).join('')}</div>
+    <div class="view${dimOn ? ' dims' : ''}">${FLOORS[v.t].map((f, i) => `<div class="pl" data-i="${i}" style="--r:${f.ratio}"><img src="${f.img}" alt="${L(f)}">${dimLayer(v, i, f)}${f.rooms.map((r, k) => `<button class="pin" tabindex="-1" data-r="${k}" style="left:${r.x * 100}%;top:${r.y * 100}%" aria-label="${esc(L(r))}"></button>`).join('')}</div>`).join('')}</div>
     <div id="areas"></div></section>
    <section class="s pics"><div><h3>${t('gallery')}</h3><p class="note">${t('illus')}</p></div><div class="gal">${GALLERY[v.t].map((g, i) => `<button data-pic="${i}" aria-label="${t('pic')} ${i + 1}"><img src="${im(g)}" alt="" loading="lazy"></button>`).join('')}</div></section>
    <div class="vbar"><div><b style="font-weight:500">${t('villa')} <span class="num">${id}</span></b> <span class="hid" id="vprice">${area(id)}</span></div><div class="acts"><button class="btn g hid" data-a="print">${t('print')}</button><button class="btn g" data-a="pdf">${t('pdf')}</button><span id="vcta2" class="acts">${cta(id)}</span></div></div>`;
   const vid = $('#villa video'); if (vid) vid.onended = vid.onerror = () => vid.remove();
   V.classList.add('athero'); new IntersectionObserver(([e]) => V.classList.toggle('athero', e.isIntersecting), { root: V, rootMargin: '-45% 0px 0px 0px' }).observe($('#villa .vh'));
   setFloor(1);
+}
+let dimOn = false; // wall-to-wall sizes over the plans, off until asked for
+function dimLayer(v, i, f) {
+  const W = 1800 * f.ratio, k = 9, d = dims(v, i), p = d.map(o => `M${o.x1} ${o.y1}L${o.x2} ${o.y2}` + (o.h ? `M${o.x1} ${o.y1 - k}v${2 * k}M${o.x2} ${o.y1 - k}v${2 * k}` : `M${o.x1 - k} ${o.y1}h${2 * k}M${o.x1 - k} ${o.y2}h${2 * k}`)).join('');
+  return `<div class="dm"><svg viewBox="0 0 ${W} 1800" preserveAspectRatio="none" aria-hidden="true"><path d="${p}"/><path d="${p}"/></svg>${d.map(o => `<span class="${o.h ? '' : 'u'}${o.s < 2.7 ? ' s' : ''}" style="left:${o.x / W * 100}%;top:${o.y / 18}%">${o.s}</span>`).join('')}</div>`;
 }
 function setFloor(i) {
   floor = i; const f = FLOORS[U(current).t][i], s = o => f.rooms.filter(r => r.out === o).reduce((a, r) => a + r.m, 0);
@@ -279,7 +286,7 @@ D.addEventListener('change', e => { const tr = e.target.closest('tr[data-id]'); 
 async function plan(mode) {
   toast(t('preparing')); const v = U(current);
   try {
-    const { sheets, pdf } = await import('./sheet.js?v=20261224f'), cs = await sheets(v);
+    const { sheets, pdf } = await import('./sheet.js?v=20261225a'), cs = await sheets(v, dimOn);
     if (mode === 'pdf') { const a = document.createElement('a'); a.href = URL.createObjectURL(await pdf(cs)); a.download = `AlMuather-Villa-${v.id}.pdf`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); }
     else { const P = $('#print'); P.innerHTML = cs.map(c => `<img src="${c.toDataURL('image/jpeg', .9)}">`).join(''); await Promise.all([...P.children].map(i => i.decode())); document.body.classList.add('printing'); addEventListener('afterprint', () => { document.body.classList.remove('printing'); P.innerHTML = ''; }, { once: true }); print(); }
   } catch (e) { console.error(e); toast(t('err')); }
@@ -291,6 +298,7 @@ function relang() { setLang(lang === 'ar' ? 'en' : 'ar'); if (!G.hidden) gate();
 const A = {
   lang: relang, favs: favDlg, cmp: cmpDlg, unlight: () => light(null), x: () => D.close(), pdf: () => plan('pdf'), print: () => plan('print'),
   back: () => { if (busy) return; history.pushState(null, '', location.pathname + location.search); leave(); },
+  dims: () => { dimOn = !dimOn; $('#villa .view').classList.toggle('dims', dimOn); const b = $('#villa .dt'); b.setAttribute('aria-pressed', dimOn); b.lastElementChild.textContent = t(dimOn ? 'dimOff' : 'dimOn'); },
   filt: () => { fOpen = !fOpen; renderUI(); },
   night: () => { scene.setNight(!scene.night); renderUI(); }, zin: () => zoom(1.4), zout: () => zoom(1 / 1.4),
   reset: () => { F.type = F.status = 'all'; sync(); }, cmpclear: () => { cmp.clear(); keep('muather-cmp', cmp); refreshToggles(); },
