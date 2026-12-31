@@ -1,9 +1,9 @@
-import { CONFIG } from './config.js?v=20261225a';
-import { FLOORS, VILLAS } from './data.js?v=20261231a';
-import { dims } from './dims.js?v=20261231a';
-import * as store from './store.js?v=20261225a';
-import { createScene, W, H } from './scene.js?v=20261225a';
-import { t, L, lang, setLang, FEATURES, PLACES, GALLERY, FACADE } from './i18n.js?v=20261225a';
+import { CONFIG } from './config.js?v=20261231b';
+import { FLOORS, VILLAS } from './data.js?v=20261231b';
+import { dims } from './dims.js?v=20261231b';
+import * as store from './store.js?v=20261231b';
+import { createScene, W, H } from './scene.js?v=20261231b';
+import { t, L, lang, setLang, FEATURES, PLACES, GALLERY, FACADE } from './i18n.js?v=20261231b';
 
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
@@ -286,7 +286,7 @@ D.addEventListener('change', e => { const tr = e.target.closest('tr[data-id]'); 
 async function plan(mode) {
   toast(t('preparing')); const v = U(current);
   try {
-    const { sheets, pdf } = await import('./sheet.js?v=20261231a'), cs = await sheets(v, dimOn);
+    const { sheets, pdf } = await import('./sheet.js?v=20261231b'), cs = await sheets(v, dimOn);
     if (mode === 'pdf') { const a = document.createElement('a'); a.href = URL.createObjectURL(await pdf(cs)); a.download = `AlMuather-Villa-${v.id}.pdf`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); }
     else { const P = $('#print'); P.innerHTML = cs.map(c => `<img src="${c.toDataURL('image/jpeg', .9)}">`).join(''); await Promise.all([...P.children].map(i => i.decode())); document.body.classList.add('printing'); addEventListener('afterprint', () => { document.body.classList.remove('printing'); P.innerHTML = ''; }, { once: true }); print(); }
   } catch (e) { console.error(e); toast(t('err')); }

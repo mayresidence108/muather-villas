@@ -1,6 +1,6 @@
 // The living aerial: WebGL2 camera, tree sway, light, traffic, dusk-to-night, dive.
-import { CONFIG } from './config.js?v=20261225a';
-import { VILLAS } from './data.js?v=20261225a';
+import { CONFIG } from './config.js?v=20261231b';
+import { VILLAS } from './data.js?v=20261231b';
 export const W = 2576, H = 1449;
 const RM = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
