@@ -39,7 +39,11 @@ const D = {
       ['h', 981, 615, 767, 1.8, .45], ['v', 755, 893, 993, 1.2, .4], ['h', 1595, 240, 742, 5.8], ['v', 868, 1013, 1378, 4.2], ['v', 278, 1152, 1762, [7, 7.4], .4]],
   ],
 };
-export const dims = (v, i) => D[v.t][i].map(([ax, p, a, b, m, at = .5]) => {
-  const c = a + (b - a) * at, h = ax === 'h';
-  return { h, x1: h ? a : p, y1: h ? p : a, x2: h ? b : p, y2: h ? p : b, x: h ? c : p, y: h ? p : c, s: (Array.isArray(m) ? m[v.id <= 12 ? 0 : 1] : m).toFixed(2) };
-});
+const XF = {"One": [[14.31, 22.59, 0.976493], [10.17, 18.83, 0.984979], [179.77, 193.23, 0.769053], [171.29, 181.04, 0.780527]], "Two": [[0, 24.11, 0.98678], [0, 19.26, 0.983531], [31.33, 38.78, 0.820371], [11.17, 198.78, 0.75548]]}; // plans v4: wider frame to show the land boundary; [pad x, pad y, scale] from the v3 pixels above
+export const dims = (v, i) => { const [pl, pt, k] = XF[v.t][i], X = x => (x + pl) * k, Y = y => (y + pt) * k;
+  return D[v.t][i].map(([ax, p, a, b, m, at = .5]) => {
+    const h = ax === 'h'; if (h) { p = Y(p); a = X(a); b = X(b); } else { p = X(p); a = Y(a); b = Y(b); }
+    const c = a + (b - a) * at;
+    return { h, x1: h ? a : p, y1: h ? p : a, x2: h ? b : p, y2: h ? p : b, x: h ? c : p, y: h ? p : c, s: (Array.isArray(m) ? m[v.id <= 12 ? 0 : 1] : m).toFixed(2) };
+  });
+};
